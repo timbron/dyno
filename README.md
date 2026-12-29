@@ -55,3 +55,4 @@ docs/      GDD, architecture, plan, UI style, sub-agent briefs
 ```
 
 Start with `docs/PLAN.md`. Agents start with `CLAUDE.md`.
+Software to install is listed in `docs/SOFTWARE.md`.
