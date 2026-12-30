@@ -1,8 +1,7 @@
 """Stage-one procedural preview materials.
 
-All sharp pigmentation is evaluated at shading points. The cranium and
-mandible share the identical rest-space skin function, including the
-countershade transition. No texture files or world-locked coordinates.
+The two cranial volumes share the same rest-space skin function.
+Anatomical masks follow the reference-fitted trunk, neck and forelimbs.
 """
 import math
 import bpy
@@ -149,7 +148,6 @@ class Graph:
 
 
 def olive_pigment(g, x, y, z):
-    """The common olive-brown ground pigment, linear RGB."""
     phase_a = g.add(g.add(g.mul(y, 33.), g.mul(z, 32.)), g.mul(x, 14.))
     phase_b = g.add(g.sub(g.mul(y, 71.), g.mul(z, 23.)), g.mul(x, 41.))
     variation = g.add(.48, g.add(g.mul(g.sin(phase_a), .19),
@@ -159,32 +157,23 @@ def olive_pigment(g, x, y, z):
 
 
 def head_exterior(g, x, y, z, olive=None):
-    """Shared skin function in anatomical REST coordinates.
-
-    Neither normals nor mesh-specific width attributes enter this formula.
-    The two articulated volumes therefore sample precisely the same pigment
-    at a given closed-pose surface position.
-    """
+    """Identical skin formula on either side of the articulated seam."""
     if olive is None:
         olive = olive_pigment(g, x, y, z)
 
-    slope = g.mul(g.maximum(g.sub(y, .838), 0.), .101)
-    nape = g.mul(g.inv(g.smooth(y, .755, .827)), .032)
-    chin = g.mul(g.smooth(y, 1.022, 1.044), .004)
-    floor = g.add(.612, g.add(slope, g.add(nape, chin)))
+    slope = g.mul(g.maximum(g.sub(y, .865), 0.), .044)
+    nape = g.mul(g.inv(g.smooth(y, .742, .817)), .010)
+    floor = g.add(.623, g.add(slope, nape))
     ventral_distance = g.add(g.sub(z, floor), g.mul(x, .32))
-    countershade = g.inv(g.smooth(ventral_distance, .005, .021,
+    countershade = g.inv(g.smooth(ventral_distance, .005, .020,
                                  "Continuous throat countershade"))
 
-    # Keep the anterior chin pale only on its underside.
-    chin_limit = g.inv(g.product(g.smooth(y, 1.031, 1.046),
-                                 g.smooth(z, .641, .650)))
-    countershade = g.mul(countershade, chin_limit)
+    # Fade the countershade out completely before the rounded chin.
+    countershade = g.mul(countershade, g.inv(g.smooth(y, .972, 1.023)))
     c = g.mix(olive, (.439, .362, .219), countershade,
               "Shared cheek and dentary skin")
 
-    # Restrained stripe through the orbit, gently declining along the rostrum.
-    stripe_z = g.sub(.688, g.mul(g.sub(y, .878), .171))
+    stripe_z = g.sub(.688, g.mul(g.sub(y, .878), .164))
     stripe = g.inv(g.smooth(g.abs(g.sub(z, stripe_z)), .0032, .0106))
     stripe_window = g.product(g.smooth(y, .810, .859),
                               g.inv(g.smooth(y, 1.013, 1.044)),
@@ -213,8 +202,6 @@ def skin_material():
     c = g.base()
     olive = olive_pigment(g, x, y, z)
 
-    # Symmetric, low-dimensional boundary variation. The noise affects only
-    # the geometry of pigment edges, not the solid dark centers of the bars.
     variation = g.noise(x, y, z, 29., 1.65, .56, "Organic saddle contour")
     irregularity = g.sub(variation, .5)
 
@@ -233,8 +220,6 @@ def skin_material():
     edge = g.add(edge, width_bias)
     edge = g.add(edge, g.mul(irregularity, .26))
 
-    # Broad at the dorsal midline, gently narrowing over the lateral wall.
-    # A rounded, tapering termination replaces the old rectangular cutoff.
     descent = g.add(h, g.mul(g.sin(g.add(g.mul(y, 32.), .4)), .10))
     descent = g.add(descent, g.mul(g.sin(g.mul(x, 97.)), .044))
     descent = g.add(descent, g.mul(irregularity, .37))
@@ -253,9 +238,6 @@ def skin_material():
                      g.smooth(g.cos(phase), .12, .47), .62)
     c = g.mix(c, (.039, .027, .012), nape, "Nape bars")
 
-    # The lateral surfaces of the limbs need their own anatomical masks.
-    # Their low position must not be interpreted as the underside of the
-    # axial ribcage simply because they share a longitudinal station.
     thigh = g.product(
         g.smooth(x, .026, .064),
         g.smooth(y, -.112, -.055),
@@ -264,9 +246,9 @@ def skin_material():
         g.smooth(z, .245, .292))
     arm = g.product(
         g.smooth(x, .042, .073),
-        g.smooth(y, .280, .355),
-        g.inv(g.smooth(y, .560, .610)),
-        g.inv(g.smooth(z, .396, .443)))
+        g.smooth(y, .237, .283),
+        g.inv(g.smooth(y, .425, .470)),
+        g.inv(g.smooth(z, .406, .455)))
     outside_limb = g.maximum(thigh, arm)
 
     belly = g.product(
@@ -276,8 +258,6 @@ def skin_material():
         g.inv(outside_limb))
     c = g.mix(c, (.443, .373, .226), g.mul(belly, .75), "Cream belly")
 
-    # A continuous olive upper leg with two or three broken, faintly
-    # diagonal markings crossing the femoral group.
     thigh_phase = g.mul(g.add(g.sub(y, g.mul(z, .72)), .23), 74.)
     thigh_phase = g.add(thigh_phase, g.mul(irregularity, 1.9))
     thigh_phase = g.add(thigh_phase, g.mul(g.sin(g.mul(x, 45.)), .54))
@@ -287,18 +267,36 @@ def skin_material():
     c = g.mix(c, thigh_olive, thigh, "Outer thigh")
     c = g.mix(c, olive, arm, "Olive forelimb")
 
-    # Distal darkening stays on the lower leg rather than climbing up
-    # into the thigh or forming a hard band across the knee.
     leg = g.product(g.inv(g.smooth(z, .229, .323)),
-                    g.inv(g.smooth(y, .225, .293)))
+                    g.inv(g.smooth(y, .195, .245)))
     shin_color = g.mix((.035, .022, .011), (.106, .074, .032),
                        g.smooth(z, .035, .275))
     c = g.mix(c, shin_color, leg, "Dark distal legs")
 
-    # Both head and jaw use this exact same coordinate-space formula.
     exterior = head_exterior(g, x, y, z, olive)
     c = g.mix(c, exterior, g.smooth(y, .751, .804),
               "Shared cranial integument")
+
+    # Broader darker crown flowing into a narrower median rostral marking.
+    # Height and width are anatomical coordinates, so the pattern follows
+    # the changing section of the skull at every reduction level.
+    crown_window = g.product(
+        g.smooth(y, .778, .828),
+        g.inv(g.smooth(y, .878, .932)))
+    crown_height = g.smooth(h, .105, .735)
+    crown_width = g.inv(g.smooth(side, .46, 1.04))
+    crown = g.product(crown_window, crown_height, crown_width)
+    c = g.mix(c, (.042, .031, .012), g.mul(crown, .62),
+              "Dark olive cranial cap")
+
+    bridge_window = g.product(
+        g.smooth(y, .858, .910),
+        g.inv(g.smooth(y, 1.034, 1.050)))
+    bridge_height = g.smooth(h, .25, .805)
+    bridge_width = g.inv(g.smooth(side, .20, .79))
+    bridge = g.product(bridge_window, bridge_height, bridge_width)
+    c = g.mix(c, (.044, .032, .012), g.mul(bridge, .68),
+              "Median snout ridge")
 
     ey = g.mul(g.sub(y, EYE[1]), 1./.0125)
     ez = g.mul(g.add(g.sub(z, EYE[2]), g.mul(ey, .001)), 1./.0096)
@@ -309,13 +307,12 @@ def skin_material():
               "Lid pigmentation")
 
     ny = g.mul(g.sub(y, 1.0195), 1./.0058)
-    nz = g.mul(g.sub(z, .6674), 1./.00245)
+    nz = g.mul(g.sub(z, .6698), 1./.00255)
     naris = g.product(g.inv(g.smooth(g.add(g.square(ny), g.square(nz)),
                                       .36, 1.15)),
                       g.smooth(side, .42, .75))
     c = g.mix(c, (.010, .006, .003), naris, "Naris")
 
-    # The palate is medial to the lip and remains recessed under the skull.
     mouth_window = g.product(g.smooth(y, .849, .878),
                              g.inv(g.smooth(y, 1.027, 1.042)))
     inner = g.product(mouth_window,
@@ -342,13 +339,9 @@ def skin_material():
 
 
 def jaw_material():
-    # Match roughness, specular and skin shading across the closed seam.
     g = Graph("Astra | Mandible and oral floor",
               (.142, .115, .052), .61, .24)
     local_x, local_y, local_z = g.coords()
-
-    # Undo only the rest-space origin offset. The jaw rotation is already
-    # removed by Object coordinates, so the pattern travels with the jaw.
     x = g.abs(g.add(local_x, JAW_PIVOT[0]))
     y = g.add(local_y, JAW_PIVOT[1])
     z = g.add(local_z, JAW_PIVOT[2])
@@ -356,12 +349,17 @@ def jaw_material():
     lip = g.attr("AstraLip")
     c = head_exterior(g, x, y, z)
 
-    # Interior pigment is bounded in both width and depth. The thinner
-    # receding chin has a correspondingly shallower lining window.
+    # The rounded condyle has neutral, slightly darker pigmentation.
+    # It is not a continuation of the cream throat or the exposed tongue.
+    joint = g.product(g.inv(g.smooth(y, .847, .870)),
+                      g.smooth(z, .633, .648))
+    c = g.mix(c, (.087, .062, .026), g.mul(joint, .65),
+              "Recessed jaw joint")
+
     anterior = g.smooth(y, .974, 1.034)
     lining_depth = g.add(lip, g.sub(.0135, g.mul(anterior, .0034)))
     interior = g.product(
-        g.smooth(y, .829, .850),
+        g.smooth(y, .850, .873),
         g.inv(g.smooth(y, 1.025, 1.0395)),
         g.inv(g.smooth(side, .648, .752)),
         g.smooth(lining_depth, 0., .0045))
@@ -373,7 +371,7 @@ def jaw_material():
     c = g.mix(c, tongue, interior, "Mouth lining only")
 
     margin = g.product(
-        g.smooth(y, .856, .879),
+        g.smooth(y, .858, .879),
         g.inv(g.smooth(y, 1.037, 1.044)),
         g.smooth(side, .697, .825),
         g.smooth(lip, -.0017, .0010))

@@ -1,8 +1,9 @@
-"""Coelophysis astra -- stage 1, third sculpt pass.
+"""Coelophysis astra -- stage 1, reference-fitted sculpt.
 
-All dimensions are metres. Positive Y is anterior, positive Z dorsal.
-The primary axial outline is the BODY table below. The posterior pelvic
-landmark at y=-.15 defines the beginning of the free, 1.20 m tail.
+Metres. Positive Y anterior, positive Z dorsal.
+The editable BODY table is fitted to the supplied side-view trace. The
+free tail uses its traced depth about a straight horizontal axis. Posterior
+oral sections describe the covering cheek, not the movable mandible.
 """
 from pathlib import Path
 import math
@@ -17,7 +18,7 @@ BLEND = ROOT / "source" / "coelophysis.blend"
 HIGH = WORK / "coelophysis_high.npz"
 
 HIP = (.065, 0., .430)
-JAW_PIVOT = (0., .830, .648)
+JAW_PIVOT = (0., .839, .648)
 EYE = (.0234, .878, .6875)
 EYE_R = .0134
 HEAD_START = .800
@@ -26,80 +27,94 @@ TAIL = -1.350
 FREE_TAIL_BASE = -.150
 
 # PRIMARY EDITABLE OUTLINE: y, centre z, dorsal z, ventral z, half-width.
-# In the cheek region the ventral column is the oblique lower boundary
-# of the upper cheek. Its lateral surface shares the jaw's underlying
-# cross-sectional envelope before the oral opening is carved.
+#
+# Tail depths have been faired through the small fluctuations of the trace.
+# Its centreline is level until the transition into the ischial region.
+# The trunk and neck follow the traced top and bottom contours.
+# The last stations describe the upper skull. Total head depth includes
+# the separate dentary, whose floor stations are in _JAW_STATIONS.
 BODY = np.array([
-    [-1.3500, .4300, .4307, .4293, .0007],
-    [-1.3330, .4304, .4333, .4275, .0025],
-    [-1.2800, .4310, .4361, .4258, .0044],
-    [-1.1800, .4330, .4406, .4252, .0068],
-    [-1.0500, .4360, .4465, .4250, .0090],
-    [-.9000,  .4400, .4540, .4250, .0120],
-    [-.7500,  .4440, .4620, .4240, .0150],
-    [-.6000,  .4475, .4700, .4215, .0190],
-    [-.4600,  .4500, .4780, .4160, .0250],
-    [-.3500,  .4510, .4860, .4090, .0320],
-    [-.2600,  .4510, .4930, .4000, .0400],
-    [-.1850,  .4500, .4990, .3870, .0470],
-    [-.1500,  .4490, .5030, .3800, .0510],
-    [-.1170,  .4480, .5070, .3730, .0550],
-    [-.0520,  .4440, .5150, .3570, .0630],
-    [ .0000,  .4380, .5170, .3480, .0660],
-    [ .0520,  .4310, .5130, .3450, .0650],
-    [ .1050,  .4230, .5050, .3410, .0600],
-    [ .1520,  .4160, .4980, .3350, .0620],
-    [ .2050,  .4100, .4940, .3250, .0690],
-    [ .2650,  .4080, .4930, .3190, .0750],
-    [ .3200,  .4100, .4940, .3220, .0740],
-    [ .3720,  .4150, .4960, .3340, .0680],
-    [ .4050,  .4190, .4970, .3420, .0615],
-    [ .4320,  .4230, .4990, .3480, .0555],
-    [ .4560,  .4300, .5040, .3570, .0500],
-    [ .4780,  .4400, .5140, .3690, .0450],
-    [ .4970,  .4540, .5310, .3810, .0400],
-    [ .5150,  .4740, .5550, .3970, .0357],
-    [ .5320,  .5020, .5850, .4175, .0320],
-    [ .5500,  .5360, .6170, .4480, .0292],
-    [ .5680,  .5730, .6450, .4890, .0268],
-    [ .5880,  .6090, .6690, .5360, .0250],
-    [ .6120,  .6420, .6900, .5870, .0239],
-    [ .6400,  .6700, .7080, .6255, .0230],
-    [ .6660,  .6885, .7210, .6510, .0223],
-    [ .6900,  .6990, .7290, .6665, .0218],
-    [ .7080,  .7020, .7315, .6720, .0216],
-    [ .7250,  .7000, .7295, .6695, .0216],
-    [ .7440,  .6935, .7225, .6605, .0217],
-    [ .7620,  .6840, .7135, .6485, .0222],
-    [ .7780,  .6755, .7068, .6350, .0234],
-    [ .7910,  .6700, .7040, .6245, .0254],
-    [ .8030,  .6670, .7055, .6170, .0286],
-    [ .8130,  .6665, .7090, .6138, .0322],
-    [ .8230,  .6670, .7130, .6131, .0356],
-    [ .8330,  .6680, .7150, .6150, .0375],
-    [ .8430,  .6690, .7155, .6200, .0380],
-    [ .8530,  .6705, .7148, .6270, .0372],
-    [ .8620,  .6720, .7138, .6350, .0360],
-    [ .8700,  .6735, .7129, .6429, .0353],
-    [ .8760,  .6740, .7121, .6471, .0348],
-    [ .8810,  .6740, .7115, .6480, .0345],
-    [ .8950,  .6730, .7090, .6480, .0330],
-    [ .9100,  .6715, .7053, .6478, .0314],
-    [ .9300,  .6695, .7000, .6473, .0288],
-    [ .9500,  .6675, .6947, .6468, .0263],
-    [ .9700,  .6655, .6895, .6462, .0239],
-    [ .9880,  .6635, .6849, .6455, .0217],
-    [1.0000,  .6625, .6820, .6452, .0203],
-    [1.0090,  .6617, .6797, .6470, .0194],
-    [1.0170,  .6609, .6775, .6456, .0186],
-    [1.0240,  .6600, .6754, .6446, .0175],
-    [1.0300,  .6590, .6735, .6441, .0164],
-    [1.0350,  .6580, .6714, .6439, .0149],
-    [1.0390,  .6570, .6690, .6440, .0131],
-    [1.0420,  .6560, .6669, .6443, .0114],
-    [1.0445,  .6550, .6645, .6449, .0094],
-    [1.0465,  .6540, .6621, .6458, .0076],
-    [1.0480,  .6533, .6598, .6471, .0057],
+    [-1.3500, .4530, .4537, .4523, .0007],
+    [-1.3470, .4530, .4558, .4502, .0023],
+    [-1.3400, .4530, .4575, .4485, .0037],
+    [-1.3160, .4530, .4595, .4465, .0053],
+    [-1.2620, .4530, .4610, .4450, .0065],
+    [-1.2080, .4530, .4625, .4435, .0078],
+    [-1.1540, .4530, .4633, .4427, .0086],
+    [-1.1000, .4530, .4640, .4420, .0093],
+    [-1.0470, .4530, .4655, .4405, .0102],
+    [-.9930,  .4530, .4667, .4393, .0112],
+    [-.9390,  .4530, .4673, .4387, .0119],
+    [-.8850,  .4530, .4676, .4384, .0123],
+    [-.8310,  .4530, .4683, .4377, .0129],
+    [-.7770,  .4530, .4695, .4365, .0139],
+    [-.7240,  .4530, .4710, .4350, .0150],
+    [-.6700,  .4530, .4730, .4330, .0163],
+    [-.6160,  .4530, .4760, .4300, .0180],
+    [-.5620,  .4530, .4795, .4265, .0200],
+    [-.5080,  .4530, .4823, .4237, .0221],
+    [-.4540,  .4530, .4856, .4204, .0245],
+    [-.4010,  .4530, .4900, .4160, .0275],
+    [-.3470,  .4530, .4950, .4110, .0310],
+    [-.2930,  .4530, .4995, .4065, .0350],
+    [-.2390,  .4530, .5060, .4000, .0405],
+    [-.1850,  .4460, .5110, .3810, .0477],
+    [-.1500,  .4395, .5156, .3618, .0525],
+    [-.1310,  .4350, .5180, .3520, .0557],
+    [-.0780,  .4325, .5230, .3420, .0610],
+    [-.0240,  .4320, .5270, .3370, .0656],
+    [ .0000,  .4320, .5286, .3354, .0670],
+    [ .0300,  .4320, .5300, .3340, .0675],
+    [ .0840,  .4330, .5310, .3350, .0660],
+    [ .1380,  .4350, .5350, .3350, .0670],
+    [ .1920,  .4395, .5380, .3410, .0705],
+    [ .2450,  .4475, .5420, .3530, .0730],
+    [ .2650,  .4500, .5415, .3585, .0732],
+    [ .2990,  .4535, .5380, .3690, .0710],
+    [ .3530,  .4575, .5280, .3870, .0645],
+    [ .3800,  .4620, .5258, .3980, .0590],
+    [ .4070,  .4675, .5260, .4090, .0530],
+    [ .4340,  .4740, .5278, .4200, .0470],
+    [ .4610,  .4815, .5320, .4310, .0410],
+    [ .4880,  .4930, .5415, .4445, .0360],
+    [ .5150,  .5105, .5610, .4600, .0328],
+    [ .5410,  .5345, .5930, .4760, .0312],
+    [ .5680,  .5645, .6340, .4950, .0300],
+    [ .5950,  .5945, .6650, .5240, .0295],
+    [ .6220,  .6210, .6860, .5560, .0290],
+    [ .6490,  .6450, .7000, .5900, .0283],
+    [ .6760,  .6640, .7110, .6170, .0278],
+    [ .7030,  .6745, .7200, .6290, .0275],
+    [ .7300,  .6785, .7240, .6330, .0275],
+    [ .7570,  .6765, .7225, .6315, .0280],
+    [ .7840,  .6735, .7215, .6280, .0298],
+    [ .7990,  .6742, .7213, .6264, .0312],
+    [ .8110,  .6755, .7213, .6250, .0335],
+    [ .8230,  .6760, .7208, .6250, .0359],
+    [ .8350,  .6770, .7198, .6270, .0378],
+    [ .8460,  .6770, .7182, .6312, .0380],
+    [ .8580,  .6765, .7161, .6366, .0368],
+    [ .8670,  .6755, .7143, .6418, .0356],
+    [ .8760,  .6745, .7124, .6471, .0348],
+    [ .8820,  .6740, .7111, .6480, .0344],
+    [ .8950,  .6725, .7083, .6480, .0330],
+    [ .9050,  .6715, .7062, .6479, .0319],
+    [ .9170,  .6705, .7038, .6476, .0303],
+    [ .9290,  .6695, .7015, .6473, .0289],
+    [ .9520,  .6686, .6974, .6468, .0262],
+    [ .9760,  .6673, .6940, .6460, .0234],
+    [ .9880,  .6664, .6918, .6455, .0219],
+    [ .9990,  .6656, .6890, .6452, .0205],
+    [1.0090,  .6645, .6857, .6470, .0194],
+    [1.0170,  .6630, .6830, .6456, .0186],
+    [1.0230,  .6618, .6810, .6448, .0177],
+    [1.0300,  .6604, .6780, .6441, .0164],
+    [1.0350,  .6590, .6751, .6439, .0149],
+    [1.0390,  .6577, .6719, .6440, .0131],
+    [1.0420,  .6565, .6689, .6443, .0114],
+    [1.0445,  .6551, .6659, .6449, .0094],
+    [1.0465,  .6540, .6631, .6458, .0076],
+    [1.0480,  .6533, .6602, .6471, .0057],
     [1.0492,  .6529, .6570, .6488, .0038],
     [1.0500,  .6527, .6532, .6522, .0006],
 ], dtype=np.float64)
@@ -141,38 +156,58 @@ def oral_line(y):
 KNEE = (.077, .126, .282)
 ANKLE = (.077, -.035, .140)
 MTP = (.077, .001, .021)
-SHOULDER = (.056, .411, .424)
-ELBOW = (.101, .368, .335)
-WRIST = (.103, .446, .316)
+SHOULDER = (.057, .372, .434)
+ELBOW = (.103, .304, .339)
+WRIST = (.104, .337, .273)
 
 TOES = [
-    [(.068, .005, .0190, .0100),
-     (.060, .026, .0140, .0095),
-     (.052, .045, .0110, .0084),
-     (.045, .065, .0090, .0076),
-     (.041, .079, .0080, .0064)],
-    [(.077, .007, .0185, .0110),
-     (.077, .032, .0125, .0100),
-     (.077, .055, .0100, .0092),
-     (.077, .076, .0090, .0081),
-     (.077, .094, .0075, .0063)],
-    [(.086, .004, .0190, .0100),
-     (.095, .024, .0140, .0094),
-     (.104, .044, .0115, .0084),
-     (.111, .064, .0095, .0075),
-     (.115, .078, .0080, .0063)],
-    # Run the attachment well up inside the metatarsus. The medial ray
-    # only becomes externally distinct below the taper of its tendon.
+    [(.0680, .005, .0190, .0101),
+     (.0600, .026, .0119, .0096),
+     (.0520, .045, .0091, .0088),
+     (.0450, .065, .0079, .0079),
+     (.0410, .079, .0069, .0067)],
+    [(.0770, .007, .0185, .0110),
+     (.0770, .032, .0111, .0100),
+     (.0770, .055, .0091, .0091),
+     (.0770, .076, .0080, .0081),
+     (.0770, .094, .0069, .0067)],
+    [(.0860, .004, .0190, .0101),
+     (.0950, .024, .0120, .0096),
+     (.1040, .044, .0092, .0088),
+     (.1110, .064, .0080, .0079),
+     (.1150, .078, .0069, .0067)],
     [(.0760, -.0212, .0880, .0025),
      (.0743, -.0195, .0790, .0034),
      (.0717, -.0175, .0695, .0045),
-     (.0686, -.0160, .0610, .0050),
-     (.0651, -.0147, .0530, .0049),
-     (.0622, -.0130, .0450, .0044),
-     (.0605, -.0115, .0380, .0039)],
+     (.0683, -.0160, .0610, .0050),
+     (.0648, -.0147, .0530, .0049),
+     (.0619, -.0130, .0450, .0044),
+     (.0603, -.0115, .0380, .0039)],
 ]
 
-FINGERS = [
+# Local modelling frame of the hand. The same rigid transform is applied
+# to every joint and every claw, preserving the digital gaps, palm-facing
+# direction and the dimensions of the existing hand.
+_HAND_SOURCE = np.array([.103, .446, .316])
+_HAND_ANGLE = math.radians(39.)
+_HAND_C = math.cos(_HAND_ANGLE)
+_HAND_S = math.sin(_HAND_ANGLE)
+_HAND_ROT = np.array([
+    [1., 0., 0.],
+    [0., _HAND_C, _HAND_S],
+    [0., -_HAND_S, _HAND_C],
+])
+
+
+def hand_point(p):
+    p = np.asarray(p, float)
+    q = np.asarray(WRIST)+_HAND_ROT@(p[:3]-_HAND_SOURCE)
+    if len(p) == 4:
+        return (*q.tolist(), float(p[3]))
+    return tuple(q.tolist())
+
+
+_FINGER_LOCAL = [
     [(.1010, .462, .3140, .0070),
      (.0980, .477, .3190, .0063),
      (.0940, .491, .3220, .0055),
@@ -191,15 +226,20 @@ FINGERS = [
      (.1100, .511, .2635, .0039)],
 ]
 
-CLAWS = [
-    ((.0425, .0745, .0088), (.039, .083, .0085),
+FINGERS = [[hand_point(p) for p in digit] for digit in _FINGER_LOCAL]
+
+_PEDAL_CLAWS = [
+    ((.0425, .0745, .0083), (.039, .083, .0082),
      (.036, .088, .0045), (.034, .092, .0000), .0054),
-    ((.077, .0895, .0081), (.077, .100, .0080),
+    ((.077, .0895, .0079), (.077, .100, .0079),
      (.077, .107, .0047), (.077, .112, .0000), .0055),
-    ((.1135, .0735, .0088), (.117, .082, .0080),
+    ((.1135, .0735, .0083), (.117, .082, .0080),
      (.120, .088, .0042), (.122, .091, .0000), .0053),
-    ((.0610, -.0125, .0410), (.0595, -.0100, .0360),
+    ((.0609, -.0125, .0410), (.0595, -.0100, .0360),
      (.0580, -.0070, .0305), (.0578, -.0055, .0260), .0034),
+]
+
+_MANUAL_CLAWS_LOCAL = [
     ((.0885, .5105, .3160), (.085, .517, .3120),
      (.083, .520, .3050), (.083, .518, .2985), .0039),
     ((.0995, .5270, .2905), (.096, .534, .2840),
@@ -208,27 +248,37 @@ CLAWS = [
      (.106, .515, .2545), (.106, .513, .2500), .0036),
 ]
 
+CLAWS = _PEDAL_CLAWS + [
+    tuple(hand_point(p) for p in spec[:4])+(spec[4],)
+    for spec in _MANUAL_CLAWS_LOCAL
+]
 
-# Shared posterior dentary and cheek envelope.
-# y, mandibular floor, anterior width fraction, posterior gum crest.
+
+# Posterior heights are reconstructed without the reference's dewlap.
+# Rear width is the rounded condylar envelope; the broad anterior section
+# emerges beneath the cheek rather than protruding through it on opening.
+# y, floor z, width fraction of cranium, gum crest z
 _JAW_STATIONS = np.array([
-    [.8040, .6270, .040, .6450],
-    [.8100, .6180, .360, .6540],
-    [.8180, .6139, .655, .6605],
-    [.8260, .6128, .835, .6630],
-    [.8360, .6123, .935, .6620],
-    [.8470, .6128, .970, .6590],
-    [.8580, .6137, .966, .6560],
-    [.8690, .6149, .950, .6536],
-    [.8810, .6166, .935, .6528],
-    [.9000, .6188, .930, .6528],
-    [.9300, .6223, .927, .6521],
-    [.9600, .6260, .924, .6513],
-    [.9870, .6288, .920, .6504],
-    [1.0080, .6301, .917, .6514],
-    [1.0230, .6310, .909, .6495],
-    [1.0300, .6323, .883, .6490],
-    [1.0350, .6341, .838, .6489],
+    [.8040, .6380, .040, .6450],
+    [.8100, .6315, .365, .6520],
+    [.8180, .6274, .586, .6570],
+    [.8260, .6258, .674, .6590],
+    [.8360, .6252, .704, .6588],
+    [.8460, .6254, .690, .6570],
+    [.8540, .6256, .687, .6554],
+    [.8600, .6253, .724, .6546],
+    [.8670, .6246, .817, .6539],
+    [.8740, .6239, .906, .6533],
+    [.8820, .6230, .935, .6528],
+    [.9050, .6220, .930, .6528],
+    [.9290, .6225, .927, .6521],
+    [.9520, .6250, .924, .6515],
+    [.9760, .6274, .921, .6508],
+    [.9990, .6284, .918, .6502],
+    [1.0080, .6288, .917, .6514],
+    [1.0230, .6301, .909, .6495],
+    [1.0300, .6317, .883, .6490],
+    [1.0350, .6340, .838, .6489],
     [1.0385, .6366, .772, .6488],
     [1.0410, .6395, .635, .6489],
     [1.0430, .6427, .395, .6483],
@@ -250,15 +300,15 @@ def jaw_dimensions(y, level=0):
     crest = ref+.00485+extra
     t = smoothstep(.855, .881, y)
     crest = rear_lip*(1.-t)+crest*t
-    crest = crest*(1.-smoothstep(1.037, 1.044, y)) + (
-        rear_lip+extra*.45)*smoothstep(1.037, 1.044, y)
+    t = smoothstep(1.037, 1.044, y)
+    crest = crest*(1.-t)+(rear_lip+extra*.45)*t
     width = profile(y)[..., 3]*mult
     return floor, crest, width
 
 
 def cheek_bulge(y, z):
-    return (.00195*gaussian((y-.837)/.0185)
-            *gaussian((z-.652)/.0235))
+    return (.00215*gaussian((y-.837)/.0195)
+            *gaussian((z-.6595)/.0235))
 
 
 def cheek_cut(y):
@@ -267,7 +317,6 @@ def cheek_cut(y):
 
 
 def cheek_envelope(y, z, floor):
-    """Lateral projection of the common posterior soft-tissue surface."""
     centre, _, _, width = np.moveaxis(profile(y), -1, 0)
     height = np.maximum(centre-floor, .001)
     t = np.clip((centre-z)/height, 0., 1.)
@@ -295,11 +344,11 @@ def axes(scale=1.0):
             (.047, .00079), (.130, .00098), (.151, .00135)], scale),
         _axis(-1.359, 1.058, [
             (-.300, .00195), (-.065, .00142), (.136, .00085),
-            (.344, .00132), (.555, .00076), (.775, .00116),
-            (1.058, .00062)], scale),
+            (.265, .00130), (.414, .00077), (.560, .00104),
+            (.775, .00116), (1.058, .00062)], scale),
         _axis(-.013, .751, [
-            (.075, .00073), (.230, .00119), (.345, .00079),
-            (.588, .00123), (.751, .00062)], scale),
+            (.075, .00073), (.158, .00114), (.303, .00078),
+            (.400, .00103), (.588, .00123), (.751, .00062)], scale),
     )
 
 
@@ -374,7 +423,6 @@ class Field:
 
     def sweep(self, points, k=.004, squash=(1., 1., 1.),
               spacing=.006, fair=.0011):
-        """Fair one anatomical envelope before its union with neighbours."""
         p = np.asarray(points, float)
         arc = np.r_[0., np.cumsum(np.linalg.norm(np.diff(p[:, :3], axis=0),
                                                 axis=1))]
@@ -396,7 +444,7 @@ class Field:
                         pad, dtype=np.float32)
         for a, b in zip(samples[:-1], samples[1:]):
             sub.segment(a, b, 0., squash, padding=pad)
-        if fair > 0:
+        if fair > 0.:
             sig = tuple(fair/max(float(np.median(np.diff(axis))), 1e-6)
                         for axis in (sub.x, sub.y, sub.z))
             gaussian_filter(sub.a, sigma=sig, output=sub.a,
@@ -419,15 +467,13 @@ class Field:
                 np.asarray(a, np.float32)[None, :, None]
                 for a in (c, top, bot, w)
             ]
+
             dz = z-c
             skull = smoothstep(.778, .845, y)
-            rib = smoothstep(.075, .205, y)*(1.-smoothstep(.345, .443, y))
-            tail = 1.-smoothstep(-.30, .020, y)
-            neck = smoothstep(.427, .521, y)*(1.-smoothstep(.738, .804, y))
+            rib = smoothstep(.045, .172, y)*(1.-smoothstep(.325, .430, y))
+            tail = 1.-smoothstep(-.32, -.015, y)
+            neck = smoothstep(.415, .520, y)*(1.-smoothstep(.742, .802, y))
 
-            # The cheek is a continuation of the same rounded section as
-            # the lower jaw. Its actual termination is an oblique cut,
-            # independently controlled by the ventral stations above.
             cheek = smoothstep(.804, .825, y)*(1.-smoothstep(.860, .882, y))
             hf = bot
             if yy[-1] >= .794 and yy[0] <= .895:
@@ -436,19 +482,18 @@ class Field:
 
             h = np.where(dz >= 0., top-c, c-hf)
             q = dz/np.maximum(h, .0003)
-            width = w*(1.+.030*rib*gaussian((q+.15)/.55)
+            width = w*(1.+.024*rib*gaussian((q+.15)/.55)
                        -.065*tail*np.maximum(-q, 0.)
-                       -.035*neck*np.maximum(q, 0.))
+                       -.027*neck*np.maximum(q, 0.))
             width = np.maximum(width, .00035)
 
             if yy[-1] > .755:
                 temporal = cheek_bulge(y, z)
-                # Broad nuchal insertion rather than a vertical helmet rim.
                 occiput = (
-                    .00085*gaussian((y-.806)/.020)
-                    *gaussian((z-.677)/.023))
+                    .00080*gaussian((y-.806)/.021)
+                    *gaussian((z-.684)/.026))
                 fy = (y-.934)/.032
-                fz = (z-(.6715-.195*(y-.930)))/.0109
+                fz = (z-(.6725-.173*(y-.930)))/.0113
                 fossa = .00425*np.exp(-1.06*(fy*fy+fz*fz))
                 lacrimal = (
                     .00155*gaussian((y-.904)/.0075)
@@ -469,20 +514,17 @@ class Field:
                     *gaussian((z-.676)/.0047))
                 nares = (
                     .0031*gaussian((y-1.0195)/.0061)
-                    *gaussian((z-.6674)/.0027))
+                    *gaussian((z-.6698)/.0028))
                 width = np.maximum(
                     width+temporal+occiput-fossa+lacrimal+jugal+
                     lid+brow+orbital_floor-nares, .00035)
 
-            n = 2.+.10*rib+.10*tail+.13*neck
+            n = 2.+.10*rib+.10*tail+.12*neck
             roof = 2.73+.24*gaussian((y-.843)/.055)
             lower = 5.15+(CHEEK_EXPONENT-5.15)*cheek
-            # The posterior skull and neck blend into the lower cheek
-            # without going through a box-shaped intermediate section.
             rear_lower = smoothstep(.834, .873, y)
             lower = (1.-rear_lower)*CHEEK_EXPONENT+rear_lower*lower
             n = n*(1.-skull)+skull*np.where(dz >= 0., roof, lower)
-            # Premaxillary cap transitions to a true rounded section.
             nose_round = smoothstep(1.024, 1.0495, y)
             n = n+(2.04-n)*nose_round
             u = np.abs(x/width)
@@ -490,15 +532,17 @@ class Field:
             d = ((np.minimum(u, 40.)**n+np.minimum(v, 40.)**n)**(1./n)-1.)
             d *= np.minimum(width, h)
 
-            back = smoothstep(-.52, -.11, y)*(1.-smoothstep(.416, .52, y))
-            ridge = .0018*back*gaussian(x/.010)*smoothstep(.47, .92, q)
-            ribs = (.00065*rib*gaussian((q+.03)/.58)
-                    *np.cos((y+.024*q)*2.*np.pi/.034)
+            # Small anatomical relief, kept subordinate to the traced
+            # dorsoventral envelope and nearly level thoracic profile.
+            back = smoothstep(-.33, -.10, y)*(1.-smoothstep(.385, .48, y))
+            ridge = .00085*back*gaussian(x/.010)*smoothstep(.55, .95, q)
+            ribs = (.00055*rib*gaussian((q+.03)/.58)
+                    *np.cos((y+.024*q)*2.*np.pi/.035)
                     *smoothstep(.45, .90, u))
-            side_cord = (.0011*neck*gaussian((q-.18)/.25)
+            side_cord = (.00105*neck*gaussian((q-.18)/.25)
                          *smoothstep(.60, .94, u))
-            scap = (.00175*gaussian((y-.365-.075*(.43-z))/.066)
-                    *gaussian((z-(.439-.33*(y-.365)))/.012)
+            scap = (.00155*gaussian((y-.329)/.064)
+                    *gaussian((z-(.459-.38*(y-.329)))/.013)
                     *smoothstep(.64, .93, u))
             d = d-ridge-ribs-side_cord-scap
 
@@ -516,8 +560,6 @@ class Field:
                 arch = .0056*gate*np.maximum(
                     0., 1.-(x/(.735*w+.00008))**2)
                 floor = bot+arch-z
-                # Do not carve the posterior cheek twice. The oral vault
-                # starts immediately anterior to the sloping commissure.
                 oral_gate = np.minimum(y-.866, 1.0475-y)
                 d = smax(d, np.minimum(floor, oral_gate), .00038)
 
@@ -527,97 +569,102 @@ class Field:
     def anatomy(self):
         self.axial_sculpt()
 
-        self.ellipsoid((.041, -.029, .459),
-                       (.029, .109, .041), .015, .052)
+        # Iliac fascia and caudofemoral mass tied to the deeper, longer
+        # posterior pelvic envelope. The free tail remains horizontal.
+        self.ellipsoid((.042, -.034, .464),
+                       (.030, .119, .044), .0155, .030)
         self.sweep([
-            (.021, -.249, .427, .0135),
-            (.032, -.168, .423, .0210),
-            (.044, -.090, .420, .0290),
-            (.052, -.022, .419, .0340)
-        ], .012, (.73, 1., .94), .012, .0021)
+            (.021, -.252, .439, .0140),
+            (.031, -.190, .426, .0200),
+            (.041, -.130, .413, .0260),
+            (.048, -.075, .405, .0315),
+            (.054, -.023, .410, .0350)
+        ], .0120, (.74, 1., .94), .010, .0021)
 
-        # The proximal thigh has a wide anteroposterior fan. Its thickest
-        # section is below the acetabulum, not a round ball on the joint.
-        # The posterior mass carries well down the femur before tapering
-        # sharply into the mechanically much smaller knee.
+        # Broad proximal haunch, approximately 145 mm fore-aft at the
+        # belly line. The hip centre and knee remain fixed rig landmarks.
+        # A continuous sweep carries the posterior drumstick into the
+        # Achilles and the strengthened, nearly upright metatarsus.
         self.sweep([
-            (.0555, -.0180, .4390, .0465),
-            (.0605, -.0020, .4210, .0555),
-            (.0645,  .0140, .4040, .0600),
-            (.0680,  .0310, .3830, .0610),
-            (.0710,  .0500, .3600, .0560),
-            (.0735,  .0710, .3390, .0485),
-            (.0755,  .0910, .3210, .0390),
-            (.0765,  .1100, .3030, .0295),
-            (.0770,  .1220, .2870, .0238),
-            (.0770,  .1210, .2765, .0225),
-            (.0770,  .1090, .2650, .0238),
-            (.0767,  .0910, .2510, .0275),
-            (.0762,  .0680, .2340, .0290),
-            (.0762,  .0430, .2135, .0252),
-            (.0766,  .0190, .1920, .0198),
-            (.0770, -.0030, .1720, .0153),
-            (.0770, -.0230, .1535, .0125),
-            (.0770, -.0330, .1420, .0119),
-            (.0770, -.0335, .1340, .0117),
-            (.0770, -.0300, .1200, .0111),
-            (.0770, -.0230, .0960, .0106),
-            (.0770, -.0150, .0680, .0109),
-            (.0770, -.0070, .0420, .0122),
-            (.0770, -.0010, .0250, .0147)
-        ], .0155, (.795, 1., 1.), .0044, .00225)
+            (.0550, -.0190, .4430, .0470),
+            (.0600, -.0060, .4230, .0575),
+            (.0640,  .0070, .4040, .0620),
+            (.0680,  .0230, .3820, .0625),
+            (.0710,  .0450, .3590, .0565),
+            (.0735,  .0690, .3360, .0500),
+            (.0755,  .0920, .3180, .0400),
+            (.0765,  .1100, .3020, .0305),
+            (.0770,  .1220, .2870, .0248),
+            (.0770,  .1210, .2765, .0239),
+            (.0770,  .1090, .2650, .0268),
+            (.0767,  .0910, .2510, .0310),
+            (.0762,  .0680, .2340, .0336),
+            (.0762,  .0430, .2135, .0297),
+            (.0766,  .0190, .1920, .0233),
+            (.0770, -.0030, .1720, .0179),
+            (.0770, -.0230, .1535, .0143),
+            (.0770, -.0330, .1420, .0135),
+            (.0770, -.0335, .1340, .0133),
+            (.0770, -.0300, .1200, .0129),
+            (.0770, -.0230, .0960, .0124),
+            (.0770, -.0150, .0680, .0126),
+            (.0770, -.0070, .0420, .0136),
+            (.0770, -.0010, .0250, .0155)
+        ], .0155, (.80, 1., 1.), .0043, .00235)
 
-        # Flattened vastus lateralis and the posterior femoral plane.
-        self.ellipsoid((.077, .042, .385),
-                       (.0295, .076, .0435), .012, -.785)
-        self.ellipsoid((.063, .006, .378),
-                       (.0300, .071, .0410), .011, -.68)
+        self.ellipsoid((.078, .040, .389),
+                       (.0300, .078, .0440), .012, -.775)
+        self.ellipsoid((.064, .000, .379),
+                       (.0305, .073, .0420), .011, -.675)
 
-        self.ellipsoid((.077, .002, .020),
-                       (.0180, .0185, .0140), .0040, -.30)
+        # The digital pads are a continuous longitudinal envelope. Their
+        # earlier separate overlapping bulbs produced a scalloped outer
+        # contour after reduction. A subtle squash retains plantar volume.
+        self.ellipsoid((.077, .002, .0198),
+                       (.0186, .0190, .0145), .0043, -.30)
         for i, digit in enumerate(TOES):
             if i < 3:
-                self.sweep(digit, .00255, (1., 1., .97), .0030, .00056)
-                for p in digit[1:4]:
-                    self.ellipsoid(
-                        (p[0], p[1], max(.0073, p[2]-.0023)),
-                        (p[3]*1.03, p[3]*1.20, p[3]*.88), .0014, -.10)
-                p = digit[-1]
-                self.ellipsoid((p[0], p[1]-.0018, .00625),
-                               (.0066, .0083, .00655), .00125)
+                self.sweep(digit, .00265, (1., 1., 1.075), .00235, .00077)
             else:
-                self.sweep(digit, .0033, (1., .95, 1.), .0023, .00072)
+                self.sweep(digit, .00345, (1., .95, 1.), .0023, .00073)
 
-        self.ellipsoid((.0455, .406, .430),
-                       (.0235, .055, .039), .014, -.24)
-        self.ellipsoid((.040, .435, .445),
-                       (.0210, .040, .032), .012, .25)
+        # Scapular saddle and deltoid now lie on the ascending breast
+        # contour of the traced trunk, with the humerus descending rearward.
+        self.ellipsoid((.047, .369, .447),
+                       (.0225, .054, .0345), .0135, -.305)
+        self.ellipsoid((.045, .398, .462),
+                       (.0185, .038, .0280), .0110, .18)
 
+        # Shoulder to elbow approximately 0.12 m. The forearm descends and
+        # turns forwards, placing the palm below the breast in side view.
         self.sweep([
-            (.0540, .4140, .4260, .0205),
-            (.0680, .4050, .4100, .0200),
-            (.0830, .3910, .3850, .0177),
-            (.0950, .3760, .3570, .0140),
-            (.1000, .3690, .3420, .0123),
-            (.1020, .3695, .3355, .0121),
-            (.1030, .3770, .3305, .0128),
-            (.1040, .3920, .3265, .0133),
-            (.1045, .4090, .3225, .0120),
-            (.1040, .4290, .3180, .0099),
-            (.1030, .4450, .3155, .0088),
-            (.1030, .4560, .3120, .0095)
-        ], .0085, (.86, 1., 1.), .0033, .00155)
+            (.0550, .3740, .4370, .0210),
+            (.0655, .3610, .4190, .0215),
+            (.0780, .3440, .3970, .0198),
+            (.0910, .3250, .3700, .0176),
+            (.1000, .3100, .3500, .0151),
+            (.1030, .3040, .3390, .0146),
+            (.1040, .3045, .3300, .0147),
+            (.1050, .3105, .3170, .0151),
+            (.1053, .3180, .3020, .0138),
+            (.1050, .3270, .2880, .0115),
+            (.1040, .3370, .2730, .0094),
+            hand_point((.1030, .4560, .3120, .0098))
+        ], .0085, (.88, 1., 1.), .0032, .00160)
 
-        self.sweep([
-            (.1030, .4420, .3160, .0083),
-            (.1030, .4540, .3125, .0103),
-            (.1030, .4650, .3090, .0118),
-            (.1030, .4740, .3055, .0124),
+        palm_local = [
+            (.1030, .4420, .3160, .0085),
+            (.1030, .4540, .3125, .0104),
+            (.1030, .4650, .3090, .0120),
+            (.1030, .4740, .3055, .0125),
             (.1030, .4800, .3030, .0107)
-        ], .0038, (.69, 1., 1.29), .0026, .00087)
+        ]
+        self.sweep([hand_point(p) for p in palm_local],
+                   .0038, (.69, 1.14, 1.16), .0025, .00086)
         for digit in FINGERS:
-            self.sweep(digit, .0031, (1., 1., 1.), .0022, .00048)
+            self.sweep(digit, .0031, (1., 1., 1.), .0021, .00048)
 
+        # Recessed almond-shaped orbital aperture.
         cx, cy, cz = EYE
         sl, x, y, z = self.crop((.017, cy-.023, cz-.021),
                                 (.056, cy+.023, cz+.022))
@@ -629,11 +676,12 @@ class Field:
         cavity = smax(wall, .0261-x, .00155)
         self.a[sl] = smax(self.a[sl], -cavity, .00072)
 
+        # Smooth, level plantar contacts.
         js = slice(int(np.searchsorted(self.y, -.065)),
                    int(np.searchsorted(self.y, .135)))
         ks = slice(0, int(np.searchsorted(self.z, .014)))
         old = self.a[:, js, ks]
-        old[:] = smax(old, -self.z[None, None, ks], .00062)
+        old[:] = smax(old, -self.z[None, None, ks], .00086)
         return self
 
 
@@ -692,11 +740,7 @@ def _unit(v):
 
 
 def _accessory_margin(v, f, mirror_self=False):
-    """Ease only very sharp accessory ridges while preserving both poles.
-
-    The reducer already guards the body. Parametric closed solids are
-    independent of that reducer, so audit their edges here as well.
-    """
+    """Ease sharp parametric ridges without changing solid topology."""
     v = np.asarray(v, float).copy()
     f = np.asarray(f, np.int32)
     edges = np.vstack((f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]))
@@ -741,8 +785,7 @@ def _accessory_margin(v, f, mirror_self=False):
         bad = np.flatnonzero(dots < threshold)
         if not len(bad):
             break
-        old_worst = float(dots.min())
-        best_worst = old_worst
+        best_worst = float(dots.min())
         best = None
         candidates = np.unique(unique[bad])
         for i in candidates:
@@ -795,6 +838,43 @@ def bezier_solid(spec, sides, rings, aspect=1.):
     return _loft(result, a, d)
 
 
+def _condyle_clearance(y, xh, zh):
+    """Constrain the upper posterior cap inside the rotating cheek envelope.
+
+    Sample the full 0-30 degree opening interval. Only the buried upper
+    corner is constrained; the lower ramus must be free to emerge through
+    the ventral cheek boundary during opening.
+    """
+    if y > .866:
+        return xh
+    py, pz = JAW_PIVOT[1:]
+    theta = np.radians(np.linspace(0., 30., 16))[:, None]
+    co, si = np.cos(theta), np.sin(theta)
+    dy = y-py
+    dz = zh[None, :]-pz
+    yy = py+co*dy+si*dz
+    zz = pz-si*dy+co*dz
+    centre, _, bottom, width = np.moveaxis(profile(yy), -1, 0)
+    jf = jaw_dimensions(yy)[0]
+    cheek = smoothstep(.804, .825, yy)*(1.-smoothstep(.860, .882, yy))
+    floor = bottom+(np.minimum(bottom, jf)-bottom)*cheek
+    t = np.clip((centre-zz)/np.maximum(centre-floor, .001), 0., 1.)
+    radius = ((width+cheek_bulge(yy, zz))*
+              np.maximum(0., 1.-t**CHEEK_EXPONENT)**(1./CHEEK_EXPONENT))
+    clearance = radius-.00215
+    coverage = (
+        smoothstep(.802, .816, yy)
+        *(1.-smoothstep(.853, .867, yy))
+        *smoothstep(.0017, .0075, zz-cheek_cut(yy)))
+    upper = np.array([1., 1., 1., 1., 1., .88, .42, .05, 0., 0., 0.])
+    coverage *= upper[None, :]
+    allowed = xh[None, :]+coverage*(
+        np.minimum(xh[None, :], np.maximum(clearance, .0001))-xh[None, :])
+    out = np.minimum(xh, allowed.min(axis=0))
+    out[0] = out[-1] = 0.
+    return out
+
+
 def mandible(level):
     nr = {-1: 119, 0: 31, 1: 20, 2: 12}[level]
     if level == -1:
@@ -807,10 +887,17 @@ def mandible(level):
         params = np.array([0., 4., 6., 8., 10.])
 
     u = np.linspace(0., 1., nr+2)[1:-1]
-    # Mild polar clustering preserves the rounded, receding symphysis.
     ys = JAW_REAR+(JAW_FRONT-JAW_REAR)*(
         .40*u+.60*(.5-.5*np.cos(np.pi*u)))
     rings = []
+
+    # Rounded condyle deliberately lacks the angular gum crest present
+    # farther forward. This is the buried end of the movable jaw.
+    cap_x = np.array([0., .250, .484, .696, .854,
+                      .958, 1., .951, .789, .452, 0.])
+    cap_z = np.array([1., .984, .938, .860, .748,
+                      .625, .485, .330, .178, .052, 0.])
+
     for y in ys:
         floor, crest, width = jaw_dimensions(y, level)
         floor, crest, width = float(floor), float(crest), float(width)
@@ -819,9 +906,10 @@ def mandible(level):
         tongue = ref-.00205+.00125*gaussian((y-.922)/.052)
         gutter = ref-.0074
         gum = ref-.0032
-        posterior = smoothstep(.843, .880, y)
+        posterior = smoothstep(.850, .882, y)
         anterior = 1.-smoothstep(1.025, 1.0425, y)
         open_fraction = posterior*anterior
+
         inner0 = crest-.095*depth
         inner1 = crest-.135*depth
         inner2 = crest-.180*depth
@@ -840,25 +928,13 @@ def mandible(level):
             floor+.033*depth, floor
         ], dtype=float)
 
-        # The outer rear ramus conforms to the actual adductor envelope.
-        # Above the intended sloping seam the cheek covers it; below the
-        # seam it becomes the exposed continuation of that same surface.
-        # The offsets are submillimetric around the transition itself.
-        weight = (smoothstep(.808, .834, y)
-                  *(1.-smoothstep(.860, .886, y)))
-        if weight > 0.:
-            cut = float(cheek_cut(y))
-            rear = cheek_envelope(y, zh[5:10], floor)
-            signed = np.clip((cut+.0036-zh[5:10])*2.9, -.040, .020)
-            rear *= 1.+signed
-            xh[5:10] += weight*(rear-xh[5:10])
-            # The oral crest stays slightly inset under the upper lip.
-            xh[4] = min(xh[4], xh[5]*.955)
-            xh[3] = min(xh[3], xh[4]*.86)
-            xh[2] = min(xh[2], xh[3]*.83)
-            xh[1] = min(xh[1], xh[2]*.65)
+        condyle = 1.-smoothstep(.850, .879, y)
+        xh += condyle*(cap_x*width-xh)
+        zh += condyle*(floor+cap_z*depth-zh)
 
-        # Rounded chin, narrower at the anterior pole in both projections.
+        if y < .866:
+            xh = _condyle_clearance(y, xh, zh)
+
         nose = smoothstep(1.024, 1.044, y)
         xh[7] *= 1.-.050*nose
         xh[8] *= 1.-.080*nose
@@ -871,7 +947,7 @@ def mandible(level):
         fullz = np.r_[zh, zh[-2:0:-1]]
         rings.append(np.column_stack((fullx, np.full(len(fullx), y), fullz)))
 
-    v, f = _loft(rings, (0., JAW_REAR, .6380),
+    v, f = _loft(rings, (0., JAW_REAR, .6415),
                  (0., JAW_FRONT, .6470))
     v[np.abs(v[:, 0]) < 1e-12, 0] = 0.
     if level >= 0:
@@ -991,8 +1067,10 @@ def displacement(p):
     x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
     fine = np.maximum(smoothstep(.765, .855, y),
                       1.-smoothstep(.075, .175, z))
-    fine = np.maximum(fine, smoothstep(.425, .490, y)
-                      *(1.-smoothstep(.33, .385, z)))
+    hands = (smoothstep(.265, .305, y)
+             *(1.-smoothstep(.405, .450, y))
+             *(1.-smoothstep(.264, .320, z)))
+    fine = np.maximum(fine, hands)
     cell = .0042-.0017*fine
     u = (y+.39*x+.13*z)/cell
     v = (z-.22*y+.64*x)/cell*.91
@@ -1011,21 +1089,21 @@ def displacement(p):
 
 
 def region_labels(v):
+    """Disjoint regions for reduction weights and the numerical audit."""
     v = np.asarray(v)
     x, y, z = np.abs(v[:, 0]), v[:, 1], v[:, 2]
     r = np.full(len(v), "trunk", dtype="<U12")
     r[y < -.105] = "tail"
     r[(y > .440) & (z > .385)] = "neck"
     r[y > HEAD_START] = "head"
-    r[(z < .365) & (y < .27) & (x > .028)] = "hindlimbs"
+    r[(z < .365) & (y < .230) & (x > .028)] = "hindlimbs"
     r[(z < .070) & (y < .20)] = "feet"
-    r[(x > .067) & (y > .285) & (y < .56) & (z < .426)] = "arms"
-    r[(y > .441) & (y < .56) & (z < .349)] = "hands"
+    r[(x > .064) & (y > .241) & (y < .46) & (z < .432)] = "arms"
+    r[(x > .057) & (y > .275) & (y < .430) & (z < .285)] = "hands"
     return r
 
 
 def paint_coordinates(v):
-    """Continuous anatomical fields, not prepainted stripe boundaries."""
     v = np.asarray(v, np.float64)
     x, y, z = np.abs(v[:, 0]), v[:, 1], v[:, 2]
     centre, top, bottom, halfwidth = profile(y).T
@@ -1042,15 +1120,21 @@ def paint_coordinates(v):
 
 
 def _preview_head(x, y, z):
-    floor = (.612+.101*np.maximum(y-.838, 0.)
-             +.032*(1.-smoothstep(.755, .827, y))
-             +.004*smoothstep(1.022, 1.044, y))
+    floor = (.623+.044*np.maximum(y-.865, 0.)
+             +.010*(1.-smoothstep(.742, .817, y)))
     dist = z-floor+.32*x
-    pale = 1.-smoothstep(.005, .021, dist)
+    pale = ((1.-smoothstep(.005, .020, dist))
+            *(1.-smoothstep(.972, 1.023, y)))
     variation = .5+.16*np.sin(33.*y+32.*z+14.*x)
     olive = (np.array([.105, .087, .040])+
              variation[:, None]*np.array([.063, .052, .026]))
-    return olive+(np.array([.439, .362, .219])-olive)*pale[:, None]
+    c = olive+(np.array([.439, .362, .219])-olive)*pale[:, None]
+    centre, top, _, width = profile(y).T
+    dorsal = (z-centre)/np.maximum(top-centre, .00045)
+    crown = (smoothstep(.787, .836, y)
+             *smoothstep(.18, .82, dorsal)
+             *(1.-smoothstep(.38, .98, x/np.maximum(width, .0005))))
+    return c+(np.array([.043, .032, .013])-c)*(.59*crown[:, None])
 
 
 def preview_colors(v, normals=None, family="skin"):
@@ -1082,6 +1166,7 @@ def preview_colors(v, normals=None, family="skin"):
         c = _preview_head(x, y, z)
         inside = ((1.-smoothstep(.62, .75, side))
                   *smoothstep(-.012, -.008, lip)
+                  *smoothstep(.850, .873, y)
                   *(1.-smoothstep(1.025, 1.039, y)))
         return blend(c, [.182, .035, .031], inside)
 
@@ -1094,15 +1179,15 @@ def preview_colors(v, normals=None, family="skin"):
                    *(1.-smoothstep(.145, .205, y))
                    *(1.-smoothstep(.381, .444, z))
                    *smoothstep(.245, .292, z))
-    outer_arm = (smoothstep(.042, .073, x)*smoothstep(.28, .355, y)
-                 *(1.-smoothstep(.396, .443, z))
-                 *(1.-smoothstep(.56, .61, y)))
+    outer_arm = (smoothstep(.042, .073, x)*smoothstep(.237, .283, y)
+                 *(1.-smoothstep(.406, .455, z))
+                 *(1.-smoothstep(.425, .470, y)))
     limb = np.maximum(outer_thigh, outer_arm)
     belly = ((1.-smoothstep(-.68, -.255, h))
              *(1.-smoothstep(.764, .821, y))*(1.-limb))
     c = blend(olive, [.451, .374, .231], belly)
 
-    leg = (1.-smoothstep(.256, .334, z))*(1.-smoothstep(.225, .290, y))
+    leg = (1.-smoothstep(.256, .334, z))*(1.-smoothstep(.195, .245, y))
     shin = blend([.039, .027, .014], [.125, .091, .040],
                  smoothstep(.03, .292, z))
     c = blend(c, shin, leg)

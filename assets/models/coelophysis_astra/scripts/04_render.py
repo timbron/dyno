@@ -31,8 +31,6 @@ VIEWS = ("side", "front", "top", "face", "feet", "hands", "mouth",
          "close", "normal", "far")
 GAME = {"close", "normal", "far"}
 
-# A shallow inspection pitch keeps every foreground camera ray above the
-# floor at the camera plane, without materially changing the side silhouette.
 INSPECTION = {
     "side": (
         (0., -.150, .366), (3.8, 0., .125), 2.505, 1680, 590),
@@ -41,20 +39,17 @@ INSPECTION = {
     "top": (
         (0., -.150, .355), (0., 0., 4.0), 2.525, 1600, 650),
     "face": (
-        (0., .915, .665), (.60, .165, .083), .322, 1280, 800),
+        (0., .915, .670), (.60, .165, .083), .322, 1280, 800),
     "mouth": (
-        (0., .919, .621), (.61, .266, .092), .358, 1280, 800),
+        (0., .919, .626), (.61, .266, .092), .358, 1280, 800),
     "feet": (
         (0., .023, .071), (.43, .57, .214), .347, 1280, 900),
     "hands": (
-        (.007, .446, .307), (.47, .56, .170), .301, 1280, 900),
+        (.006, .340, .261), (.48, .60, .128), .306, 1280, 900),
 }
 
 AZIMUTH = math.radians(32.)
 PITCH = math.radians(50.)
-
-# Relative to the preceding pass: +1 stop for RTS views, +0.5 stop for
-# inspection. The same illumination is used at every RTS magnification.
 GAME_EXPOSURE = .70
 INSPECTION_EXPOSURE = .20
 
@@ -173,27 +168,16 @@ def create_ground(scene):
 
 
 def create_cyclorama(scene):
-    """Continuous infinite-style sweep with foreground and rear returns.
-
-    The floor is flat through the entire subject and contact-shadow area.
-    A distant foreground roll-under catches even nearly horizontal rays;
-    the rear quadrant rises smoothly into an oversized vertical backdrop.
-    """
     rear_radius = 1.95
     rear_start = 1.75
     front_start = -4.50
     front_radius = 2.5
     z0 = -.00035
-    sections = []
-
-    # A downward return well in front of the camera. Its presence also
-    # keeps the sweep usable for perfectly horizontal inspection cameras.
-    sections.append((front_start-front_radius, -15.))
+    sections = [(front_start-front_radius, -15.)]
     for a in np.linspace(math.pi/2., 0., 33):
         sections.append((
             front_start-front_radius*math.sin(a),
             z0-front_radius*(1.-math.cos(a))))
-
     sections.append((rear_start, z0))
     for a in np.linspace(0., math.pi/2., 57)[1:]:
         sections.append((
@@ -215,7 +199,6 @@ def create_cyclorama(scene):
     mesh.polygons.foreach_set("use_smooth", np.ones(len(faces), bool))
     obj = bpy.data.objects.new("Inspection Cyclorama", mesh)
     scene.collection.objects.link(obj)
-
     mat = material("Studio | seamless neutral", (.237, .227, .207), .94, .09)
     bs = mat.node_tree.nodes.get("Principled BSDF")
     if "Emission Color" in bs.inputs:
@@ -232,7 +215,6 @@ def studio(scene):
     bg.inputs["Color"].default_value = (.47, .54, .635, 1.)
     bg.inputs["Strength"].default_value = .55
     scene.world = world
-
     ground = create_ground(scene)
     sweep = create_cyclorama(scene)
 
@@ -377,7 +359,6 @@ def group_layout(view):
                 d += rng.uniform(-.16, .16)
                 heading = rng.uniform(-16., 15.)+4.*math.sin(row)
                 design.append((u, d, heading))
-
     points = []
     for u, d, heading in design:
         pos = right*u+forward*d
@@ -442,8 +423,7 @@ def world_vertices(collection):
 def projection_hull(collection):
     vertices = world_vertices(collection)
     hull = ConvexHull(vertices)
-    points = vertices[hull.vertices]
-    return [Vector(p) for p in points.tolist()]
+    return [Vector(p) for p in vertices[hull.vertices].tolist()]
 
 
 def projected_bounds(scene, camera, hull):
