@@ -1,0 +1,20 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/coelophysis_astra/coelophysis.glb" id="1"]
+
+[node name="Coelophysis" instance=ExtResource("1")]
+metadata/walk_speed = 0.98
+metadata/run_speed = 4.05
+
+[node name="LOD0" parent="Rig/Skeleton3D" index="0"]
+custom_aabb = AABB(-1, -0.2, -1.7, 2, 1.8, 3.4)
+visibility_range_end = 8.0
+
+[node name="LOD1" parent="Rig/Skeleton3D" index="1"]
+custom_aabb = AABB(-1, -0.2, -1.7, 2, 1.8, 3.4)
+visibility_range_begin = 8.0
+visibility_range_end = 20.0
+
+[node name="LOD2" parent="Rig/Skeleton3D" index="2"]
+custom_aabb = AABB(-1, -0.2, -1.7, 2, 1.8, 3.4)
+visibility_range_begin = 20.0
