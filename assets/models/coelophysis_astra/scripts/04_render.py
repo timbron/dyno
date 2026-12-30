@@ -1,14 +1,13 @@
 """Cycles CPU inspection and calibrated RTS presentation views.
 
-Examples:
-  python3 04_render.py side front top
-  python3 04_render.py face mouth hands feet --clay
-  python3 04_render.py close normal far
-  python3 04_render.py face --lod 1 --samples 48
-  python3 04_render.py side --threads 2
+Default input: ../source/coelophysis_skinned.blend
+Use --source to inspect the pre-bake assembly instead.
 
-Each game camera is fitted to the projected convex hull of the actual
-visible geometry. The source blend is never overwritten.
+Examples:
+    python3 04_render.py side side_near face mouth
+    python3 04_render.py close normal far
+    python3 04_render.py face --lod 1 --samples 48
+    python3 04_render.py side_near --clay
 """
 import sys
 import math
@@ -25,23 +24,27 @@ from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
 from scipy.spatial import ConvexHull
 
-from coelo_shape import BLEND, RENDERS
+from coelo_shape import BLEND, ROOT, RENDERS
 
-VIEWS = ("side", "front", "top", "face", "feet", "hands", "mouth",
-         "close", "normal", "far")
+SKINNED = ROOT / "source" / "coelophysis_skinned.blend"
+
+VIEWS = ("side", "side_near", "front", "top", "face", "feet", "hands",
+         "mouth", "close", "normal", "far")
 GAME = {"close", "normal", "far"}
 
 INSPECTION = {
     "side": (
         (0., -.150, .366), (3.8, 0., .125), 2.505, 1680, 590),
+    "side_near": (
+        (0., .435, .454), (2.30, .80, .54), 1.405, 1600, 900),
     "front": (
         (0., .055, .366), (0., 3.0, .105), .655, 900, 1080),
     "top": (
         (0., -.150, .355), (0., 0., 4.0), 2.525, 1600, 650),
     "face": (
-        (0., .915, .670), (.60, .165, .083), .322, 1280, 800),
+        (0., .908, .653), (.60, .165, .083), .345, 1280, 800),
     "mouth": (
-        (0., .919, .626), (.61, .266, .092), .358, 1280, 800),
+        (0., .913, .615), (.61, .266, .092), .385, 1280, 800),
     "feet": (
         (0., .023, .071), (.43, .57, .214), .347, 1280, 900),
     "hands": (
@@ -61,8 +64,9 @@ def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("views", nargs="*", metavar="VIEW")
     parser.add_argument("--clay", action="store_true")
+    parser.add_argument("--source", action="store_true")
     parser.add_argument("--lod", type=int, choices=(0, 1, 2), default=None)
-    parser.add_argument("--samples", type=int, default=36)
+    parser.add_argument("--samples", type=int, default=32)
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--no-denoise", action="store_true")
     parser.add_argument("--scale", type=float, default=1.)
@@ -71,10 +75,10 @@ def parse_args():
     args.views = args.views or list(VIEWS)
     wrong = [v for v in args.views if v not in VIEWS]
     if wrong:
-        parser.error("unknown view(s): %s; choose from %s" %
+        parser.error("Unknown view(s): %s; choose from %s" %
                      (", ".join(wrong), ", ".join(VIEWS)))
     if args.samples < 1 or args.threads < 1 or args.scale <= 0.:
-        parser.error("samples, scale and threads must be positive")
+        parser.error("Samples, scale and threads must be positive.")
     return args
 
 
@@ -161,17 +165,15 @@ def create_ground(scene):
          (100., 100., -.00035), (-100., 100., -.00035)],
         [], [(0, 1, 2, 3)])
     mesh.update()
-    ground = bpy.data.objects.new("RTS Ground", mesh)
-    scene.collection.objects.link(ground)
+    obj = bpy.data.objects.new("RTS Ground", mesh)
+    scene.collection.objects.link(obj)
     mesh.materials.append(terrain_material())
-    return ground
+    return obj
 
 
 def create_cyclorama(scene):
-    rear_radius = 1.95
-    rear_start = 1.75
-    front_start = -4.50
-    front_radius = 2.5
+    rear_radius, rear_start = 1.95, 1.75
+    front_start, front_radius = -4.50, 2.5
     z0 = -.00035
     sections = [(front_start-front_radius, -15.)]
     for a in np.linspace(math.pi/2., 0., 33):
@@ -215,8 +217,7 @@ def studio(scene):
     bg.inputs["Color"].default_value = (.47, .54, .635, 1.)
     bg.inputs["Strength"].default_value = .55
     scene.world = world
-    ground = create_ground(scene)
-    sweep = create_cyclorama(scene)
+    ground, sweep = create_ground(scene), create_cyclorama(scene)
 
     sun = bpy.data.lights.new("Uniform soft sun", type='SUN')
     sun.energy = 1.98
@@ -257,6 +258,7 @@ def configure(scene, args):
             scene.cycles.denoiser = 'OPENIMAGEDENOISE'
         except (TypeError, AttributeError):
             pass
+
     scene.render.image_settings.file_format = 'PNG'
     scene.render.image_settings.color_mode = 'RGB'
     scene.render.image_settings.color_depth = '8'
@@ -287,14 +289,16 @@ def clay_override():
     eye = material("Inspection | dark glass", (.048, .039, .031), .25, .43)
     tooth = material("Inspection | tooth", (.525, .491, .416), .40, .30)
     mapping = {"skin": clay, "jaw": clay, "eye": eye,
-               "claw": horn, "tooth": tooth}
+               "claw": horn, "tooth": tooth, "wattle": clay}
     for i in range(3):
-        coll = bpy.data.collections["LOD%d" % i]
+        coll = bpy.data.collections.get("LOD%d" % i)
+        if coll is None:
+            continue
         for obj in coll.objects:
             if obj.type == 'MESH':
                 family = obj.get("surface_family", "skin")
                 obj.data.materials.clear()
-                obj.data.materials.append(mapping[family])
+                obj.data.materials.append(mapping.get(family, clay))
 
 
 def new_camera(scene):
@@ -330,14 +334,9 @@ def inspect_camera(scene, camera, sweep, view, args):
         sweep.rotation_euler.z = math.atan2(offset[1], offset[0])
 
 
-def ground_axes():
+def group_layout(view):
     right = np.array([math.sin(AZIMUTH), math.cos(AZIMUTH)])
     forward = np.array([-math.cos(AZIMUTH), math.sin(AZIMUTH)])
-    return right, forward
-
-
-def group_layout(view):
-    right, forward = ground_axes()
     if view == "close":
         return [(0., 0., -8.)]
     if view == "normal":
@@ -405,7 +404,7 @@ def delete_group(coll):
     bpy.data.collections.remove(coll)
 
 
-def world_vertices(collection):
+def projection_hull(collection):
     arrays = []
     for obj in collection.objects:
         if obj.type != 'MESH' or obj.hide_render:
@@ -416,12 +415,8 @@ def world_vertices(collection):
         matrix = np.asarray(obj.matrix_world, float)
         arrays.append(coords@matrix[:3, :3].T+matrix[:3, 3])
     if not arrays:
-        raise RuntimeError("No visible vertices for camera calibration")
-    return np.vstack(arrays)
-
-
-def projection_hull(collection):
-    vertices = world_vertices(collection)
+        raise RuntimeError("No visible vertices for camera calibration.")
+    vertices = np.vstack(arrays)
     hull = ConvexHull(vertices)
     return [Vector(p) for p in vertices[hull.vertices].tolist()]
 
@@ -429,8 +424,7 @@ def projection_hull(collection):
 def projected_bounds(scene, camera, hull):
     coords = [world_to_camera_view(scene, camera, p) for p in hull]
     xy = np.asarray([(p.x, p.y) for p in coords], float)
-    depth = min(float(p.z) for p in coords)
-    if depth <= camera.data.clip_start:
+    if min(float(p.z) for p in coords) <= camera.data.clip_start:
         return None
     return xy.min(axis=0), xy.max(axis=0)
 
@@ -492,12 +486,8 @@ def game_camera(scene, camera, group, view, args):
             break
 
     extent = bounds[1]-bounds[0]
-    print("Camera %s: distance %.5f m, pitch 50°, horizontal FOV 40°" %
-          (view, distance), flush=True)
-    print("  Projected bounds: %s .. %s | width %.2f%% | height %.2f%%" %
-          (np.round(bounds[0], 5), np.round(bounds[1], 5),
-           extent[0]*100., extent[1]*100.), flush=True)
-
+    print("Camera %s: distance %.5f m | width %.2f%% | height %.2f%%" %
+          (view, distance, extent[0]*100., extent[1]*100.), flush=True)
     if abs(extent[axis]-goal) > .001:
         raise RuntimeError("Requested screen coverage was not reached.")
     if np.any(bounds[0] < -.001) or np.any(bounds[1] > 1.001):
@@ -508,21 +498,30 @@ def game_camera(scene, camera, group, view, args):
 
 def select_lod(level, game, opened):
     for i in range(3):
-        coll = bpy.data.collections["LOD%d" % i]
+        coll = bpy.data.collections.get("LOD%d" % i)
+        if coll is None:
+            continue
         coll.hide_viewport = False
         coll.hide_render = game or i != level
-        jaw = bpy.data.objects.get("LOD%d_Mandible" % i)
+        jaw = bpy.data.objects.get("LOD%d_Jaw" % i)
+        if jaw is None:
+            jaw = bpy.data.objects.get("LOD%d_Mandible" % i)
         if jaw is not None:
             jaw.rotation_mode = 'XYZ'
             jaw.rotation_euler.x = math.radians(-30.) if opened else 0.
     bpy.context.view_layer.update()
-    return bpy.data.collections["LOD%d" % level]
+    source = bpy.data.collections.get("LOD%d" % level)
+    if source is None:
+        raise RuntimeError("LOD%d has not been baked yet." % level)
+    return source
 
 
 def output_path(view, args):
     stem = view
     if args.lod is not None:
         stem += "_lod%d" % args.lod
+    if args.source:
+        stem += "_source"
     if args.clay:
         stem += "_clay"
     if args.suffix:
@@ -533,10 +532,12 @@ def output_path(view, args):
 
 def main():
     args = parse_args()
-    if not BLEND.exists():
-        raise FileNotFoundError("Build the game meshes with 02_lods.py first.")
+    path = BLEND if args.source else SKINNED
+    if not path.exists():
+        raise FileNotFoundError("Missing "+str(path)+
+                                ". Run 06_bake.py or specify --source.")
     RENDERS.mkdir(parents=True, exist_ok=True)
-    bpy.ops.wm.open_mainfile(filepath=str(BLEND))
+    bpy.ops.wm.open_mainfile(filepath=str(path))
     scene = bpy.context.scene
     configure(scene, args)
     if args.clay:
@@ -571,12 +572,11 @@ def main():
                 inspect_camera(scene, camera, sweep, view, args)
 
             bpy.context.view_layer.update()
-            path = output_path(view, args)
-            scene.render.filepath = str(path)
-            print("\nRendering %s, LOD%d, %dx%d, %d samples, %d threads -> %s" %
+            output = output_path(view, args)
+            scene.render.filepath = str(output)
+            print("\nRendering %s, LOD%d, %dx%d, %d samples -> %s" %
                   (view, level, scene.render.resolution_x,
-                   scene.render.resolution_y, args.samples,
-                   args.threads, path), flush=True)
+                   scene.render.resolution_y, args.samples, output), flush=True)
             try:
                 bpy.ops.render.render(write_still=True)
             except RuntimeError as exc:
@@ -591,7 +591,6 @@ def main():
                     raise
         finally:
             delete_group(group)
-
         print("Finished %s in %.1fs" %
               (view, time.monotonic()-tick), flush=True)
 
