@@ -536,10 +536,10 @@ class Audit:
         # In addition to exact contacts, report the geometric deformation
         # extrema. Small isolated normal reversals are distinguished from
         # large-area skin inversion and topological collapse.
-        if max_stretch > 4.:
-            self.fail(clip+": edge stretch above 4x")
-        if max_flip_area > .0125:
-            self.fail(clip+": inverted surface area above 1.25 percent")
+        if max_stretch > 3.2:
+            self.fail(clip+": edge stretch above 3.2x")
+        if max_flip_area > .004:
+            self.fail(clip+": inverted surface area above 0.4 percent")
 
         for name, (number, depth, at) in max_collisions.items():
             threshold = .003 if name == "leg-leg" else .005

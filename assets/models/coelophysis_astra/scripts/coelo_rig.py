@@ -345,16 +345,13 @@ def axial_weights(p):
     return w
 
 
-def half_body_weights(p):
-    """Anatomical partitions in the positive-X half of rest space."""
-    p = np.asarray(p, float)
-    x, y, z = p.T
-    w = axial_weights(p)
-    ids = np.arange(len(p))
+GROIN_SIGMA = np.array([.012, .022, .022])
+GROIN_GATE = (.262, .300)
 
-    # The proximal femur is deliberately blended over an oblique area,
-    # rather than a spherical distance from the hip. Deep ventral vertices
-    # and the midline remain on the pelvis.
+
+def leg_field(p):
+    """Raw thigh share. It has hard edges; groin_weights softens them."""
+    x, y, z = p.T
     side = smooth(.009, .053, x)
     lateral_height = z-.77*np.clip(x-.065, -.042, .042)
     proximal = (1.-smooth(.286, .443, lateral_height))
@@ -366,6 +363,41 @@ def half_body_weights(p):
     leg = np.maximum(proximal, detached)
     leg[(z < .297) & (y < .211) & (x > .018)] = 1.
     leg[(z < .110) & (y < .210)] = 1.
+    return leg
+
+
+def groin_weights(p):
+    """Thigh share averaged over a small ball where the leg joins the trunk.
+
+    The average is a function of position only, so every LOD gets the same
+    field. The free leg below the groin keeps its exact, unblurred value.
+    """
+    leg = leg_field(p)
+    amount = smooth(*GROIN_GATE, p[:, 2])
+    near = np.flatnonzero((amount > 0.) & (p[:, 1] > -.20) & (p[:, 1] < .30))
+    nodes, node_weights = np.polynomial.hermite_e.hermegauss(5)
+    total = np.zeros(len(near))
+    for i, a in enumerate(nodes):
+        for j, b in enumerate(nodes):
+            for k, c in enumerate(nodes):
+                shifted = p[near]+GROIN_SIGMA*np.array([a, b, c])
+                shifted[:, 0] = np.abs(shifted[:, 0])
+                total += (node_weights[i]*node_weights[j]*node_weights[k]
+                          *leg_field(shifted))
+    total /= node_weights.sum()**3
+    total *= smooth(0., .020, p[near, 0])  # the midline stays on the trunk
+    leg[near] += amount[near]*(total-leg[near])
+    return leg
+
+
+def half_body_weights(p):
+    """Anatomical partitions in the positive-X half of rest space."""
+    p = np.asarray(p, float)
+    x, y, z = p.T
+    w = axial_weights(p)
+    ids = np.arange(len(p))
+
+    leg = groin_weights(p)
 
     # Knee and hock coordinates are measured along the joint bisectors.
     knee_flow = unit(unit(np.subtract(KNEE, HIP))+

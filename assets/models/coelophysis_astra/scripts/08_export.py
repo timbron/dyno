@@ -272,12 +272,16 @@ def sample_actions(doc, blob, rig):
             raise RuntimeError("Missing action "+clip)
         activate_action(rig, action)
         duration = DURATIONS[clip]
-        sample_times = np.arange(duration+1, dtype=np.float32)/FPS
-        rotations = np.empty((duration+1, SK.count, 4), float)
-        hip_locations = np.empty((duration+1, 3), float)
+        # Fast clips also carry their half-frame poses. With whole frames only,
+        # straight interpolation dips the running foot 9 mm below ground.
+        step = 2 if clip in ("walk", "run", "death") else 1
+        count = duration*step+1
+        sample_times = np.arange(count, dtype=np.float32)/(FPS*step)
+        rotations = np.empty((count, SK.count, 4), float)
+        hip_locations = np.empty((count, 3), float)
 
-        for frame_index in range(duration+1):
-            set_time(scene, 1.+frame_index)
+        for frame_index in range(count):
+            set_time(scene, 1.+frame_index/step)
             for i, name in enumerate(SK.names):
                 pb = rig.pose.bones[name]
                 q = pb.rotation_quaternion
@@ -337,7 +341,7 @@ def sample_actions(doc, blob, rig):
 
         doc["animations"].append(anim)
         print("  %-7s %3d samples | %.3fs | %d channels" %
-              (clip, duration+1, duration/FPS, len(anim["channels"])),
+              (clip, count, duration/FPS, len(anim["channels"])),
               flush=True)
 
     for i, node in enumerate(nodes):
@@ -438,7 +442,7 @@ def main():
     print("Exporting deform skeleton and PBR game meshes...", flush=True)
     export_geometry(rig, objects, temp)
     doc, blob = read_glb(temp)
-    print("Sampling named actions at 30 fps...", flush=True)
+    print("Sampling named actions at 30 fps (half frames for fast clips)...", flush=True)
     sample_actions(doc, blob, rig)
     validate(doc, blob)
     write_glb(GLB, doc, blob)

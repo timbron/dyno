@@ -573,8 +573,8 @@ class Death:
                 foot_roll = .355
                 foot_yaw = .34
             else:
-                flat("thigh_L", -112., -.116)
-                flat("shin_L", -149., -.041)
+                flat("thigh_L", -84., -.075)
+                flat("shin_L", -156., -.0725)
                 meta = flat("metatarsus_L", -56., .013, ("hallux_L",))
                 foot_roll = .315
                 foot_yaw = .53
