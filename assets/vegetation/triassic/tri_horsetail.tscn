@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/vegetation/triassic/tri_horsetail.glb" id="g"]
+[ext_resource type="Material" path="res://assets/vegetation/triassic/horsetail.tres" id="m0"]
+
+[node name="TriHorsetail" instance=ExtResource("g")]
+
+[node name="Horsetail_LOD0" parent="." index="0"]
+custom_aabb = AABB(-1.84, -0.43, -1.69, 3.51, 4.64, 3.33)
+visibility_range_end = 26.0
+surface_material_override/0 = ExtResource("m0")
+
+[node name="Horsetail_LOD1" parent="." index="1"]
+custom_aabb = AABB(-1.84, -0.43, -1.69, 3.51, 4.64, 3.33)
+visibility_range_begin = 26.0
+visibility_range_end = 85.0
+surface_material_override/0 = ExtResource("m0")
+
+[node name="Horsetail_LOD2" parent="." index="2"]
+custom_aabb = AABB(-1.84, -0.43, -1.69, 3.51, 4.64, 3.33)
+visibility_range_begin = 85.0
+surface_material_override/0 = ExtResource("m0")

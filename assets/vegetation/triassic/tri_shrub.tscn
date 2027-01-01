@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/vegetation/triassic/tri_shrub.glb" id="g"]
+[ext_resource type="Material" path="res://assets/vegetation/triassic/shrub.tres" id="m0"]
+
+[node name="TriShrub" instance=ExtResource("g")]
+
+[node name="Shrub_LOD0" parent="." index="0"]
+custom_aabb = AABB(-1.41, -0.35, -1.60, 2.90, 2.14, 3.24)
+visibility_range_end = 28.0
+surface_material_override/0 = ExtResource("m0")
+
+[node name="Shrub_LOD1" parent="." index="1"]
+custom_aabb = AABB(-1.41, -0.35, -1.60, 2.90, 2.14, 3.24)
+visibility_range_begin = 28.0
+visibility_range_end = 80.0
+surface_material_override/0 = ExtResource("m0")
+
+[node name="Shrub_LOD2" parent="." index="2"]
+custom_aabb = AABB(-1.41, -0.35, -1.60, 2.90, 2.14, 3.24)
+visibility_range_begin = 80.0
+surface_material_override/0 = ExtResource("m0")
