@@ -43,6 +43,7 @@ var wants_sprint: bool = false
 var commands: CommandQueue = CommandQueue.new()
 
 var _dead: bool = false
+var _model: DinoModel
 var _bite_cooldown: float = 0.0
 ## Direction to turn toward while standing still (set when lining up a bite).
 var _face_intent: Vector3 = Vector3.ZERO
@@ -80,6 +81,7 @@ func _ready() -> void:
 	platform_wall_layers = 0
 	platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_DO_NOTHING
 	_visual.scale = Vector3.ONE * species.body_scale
+	_show_model()
 	_fit_collision()
 	add_to_group(GROUP)
 
@@ -108,8 +110,12 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 
-## Colours the whole greybox body, so sides can be told apart. Call after _ready().
+## Colours the body, so sides can be told apart: a ground ring under a model, the whole of a
+## greybox body. Call after _ready().
 func set_tint(color: Color) -> void:
+	if _model != null:
+		_model.set_tint(color)
+		return
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	material.roughness = 1.0
@@ -178,7 +184,8 @@ func _die() -> void:
 	# Corpses rest on the ground but do not block the living.
 	collision_layer = LAYER_CORPSE
 	add_to_group(CORPSE_GROUP)
-	if _visual != null:
+	# A model has its own death animation.
+	if _visual != null and _model == null:
 		_visual.rotation.z = CORPSE_ROLL
 		_visual.position.y = body_radius()
 	died.emit()
@@ -198,6 +205,18 @@ func _apply_gravity(delta: float) -> void:
 		velocity.y = 0.0
 	else:
 		velocity.y -= _gravity * delta
+
+
+## Swaps the greybox body for the species' model, if it has one.
+func _show_model() -> void:
+	if species.model == null:
+		return
+	for placeholder in _visual.get_children():
+		placeholder.free()
+	_model = DinoModel.new()
+	_model.name = "Model"
+	_model.setup(self)
+	_visual.add_child(_model)
 
 
 ## The scene's shape is shared by every instance, so each dino gets its own scaled copy.

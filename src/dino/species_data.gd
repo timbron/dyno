@@ -27,6 +27,11 @@ const DIRECTORY: String = "res://data/species/"
 ## Seconds between two bites.
 @export var bite_cooldown: float = 1.2
 @export var body_scale: float = 1.0
+## What the species looks like; see DinoModel for what the scene must hold. Without one the
+## greybox capsule is shown.
+@export var model: PackedScene
+## Size of the model for a body_scale 1.0 dino. Looks only: reach and collision ignore it.
+@export var model_scale: float = 1.0
 @export var lifespan_days: int = 120
 ## Food a full-grown carcass yields, in meal units (used by feeding in M2).
 @export var meat: float = 1.0
