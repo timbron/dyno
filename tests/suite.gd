@@ -11,6 +11,7 @@ const SCENES: Array[String] = [
 const SMOKE_FRAMES: int = 10
 const COMBAT_SUITE_PATH: String = "res://tests/combat_suite.gd"
 const ENCOUNTER_SUITE_PATH: String = "res://tests/encounter_suite.gd"
+const FLORA_SUITE_PATH: String = "res://tests/flora_suite.gd"
 const UI_SUITE_PATH: String = "res://tests/ui_suite.gd"
 const DINO_SCENE: PackedScene = preload("res://scenes/dino/dino.tscn")
 
@@ -25,12 +26,16 @@ func run(tree: SceneTree) -> void:
 	await _test_dino_damage_and_death(tree)
 	await _test_dino_collision_scale(tree)
 	_test_species_data()
+	_test_gait()
+	await _test_dino_model(tree)
 	_test_formation()
 	await _test_pack_follow(tree)
 	var combat: RefCounted = (load(COMBAT_SUITE_PATH) as GDScript).new()
 	await combat.call("run", tree, self)
 	var encounters: RefCounted = (load(ENCOUNTER_SUITE_PATH) as GDScript).new()
 	await encounters.call("run", tree, self)
+	var flora: RefCounted = (load(FLORA_SUITE_PATH) as GDScript).new()
+	await flora.call("run", tree, self)
 	var ui: RefCounted = (load(UI_SUITE_PATH) as GDScript).new()
 	await ui.call("run", tree, self)
 	await _test_scenes_smoke(tree)
@@ -147,6 +152,45 @@ func _test_scenes_smoke(tree: SceneTree) -> void:
 		scene.queue_free()
 		await tree.process_frame
 	tree.paused = false
+
+
+func _test_gait() -> void:
+	_check(DinoModel.gait(0.0, 1.0, 4.0)["clip"] == &"idle", "standing still idles")
+	_check(DinoModel.gait(1.0, 1.0, 4.0)["clip"] == &"walk", "walking pace walks")
+	_check(DinoModel.gait(4.0, 1.0, 4.0)["clip"] == &"run", "running pace runs")
+	_check(is_equal_approx(DinoModel.gait(6.0, 1.0, 4.0)["playback"], 1.5), "feet keep pace")
+	_check(DinoModel.gait(90.0, 1.0, 4.0)["playback"] <= 3.0, "playback speed is capped")
+
+
+func _test_dino_model(tree: SceneTree) -> void:
+	for species in SpeciesData.load_all():
+		_check(species.model != null and species.model_scale > 0.0, "%s has a model" % species.id)
+	var dino := DINO_SCENE.instantiate() as Dino
+	dino.setup(load("res://data/species/raptor.tres") as SpeciesData, "Test")
+	tree.root.add_child(dino)
+	dino.set_physics_process(false)
+	var model := dino.get_node("Visual/Model") as DinoModel
+	_check(not dino.has_node("Visual/Body"), "the greybox body is gone")
+	dino.velocity = Vector3(0.0, 0.0, -8.0)
+	await tree.process_frame
+	await tree.process_frame
+	_check(model.current_clip() == &"run", "a moving dino runs")
+	dino.velocity = Vector3.ZERO
+	await tree.process_frame
+	await tree.process_frame
+	_check(model.current_clip() == &"idle", "a standing dino idles")
+	dino.take_damage(1.0)
+	_check(model.current_clip() == &"hit", "a wounded dino flinches")
+	dino.take_damage(99999.0)
+	_check(model.current_clip() == &"death", "a killed dino plays its death")
+	_check(not (model.get_node("SideRing") as Node3D).visible, "a corpse has no side ring")
+	_check(is_zero_approx((dino.get_node("Visual") as Node3D).rotation.z), "and is not rolled over")
+	dino.free()
+	var plain := DINO_SCENE.instantiate() as Dino
+	plain.setup(SpeciesData.new(), "Plain")
+	tree.root.add_child(plain)
+	_check(plain.has_node("Visual/Body"), "a species without a model keeps the greybox")
+	plain.free()
 
 
 func _test_species_data() -> void:

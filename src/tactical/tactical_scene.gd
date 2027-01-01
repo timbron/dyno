@@ -1,5 +1,5 @@
 extends Node3D
-## Root of an encounter. Builds a greybox arena, spawns the player's squad from
+## Root of an encounter. Builds the arena and its plants, spawns the player's squad from
 ## GameState and the wild animals from the pending EncounterData, wires selection to the
 ## camera and sends the EncounterResult back through GameState when the director calls
 ## the encounter over. Backspace retreats.
@@ -9,21 +9,23 @@ const FALLBACK_SPECIES_PATH: String = "res://data/species/raptor.tres"
 const FALLBACK_ENCOUNTER: StringName = &"dryosaur_herd"
 ## Ground beyond the arena edge, so an animal that crosses it does not fall off the world.
 const GROUND_MARGIN: float = 14.0
-const TREE_COUNT: int = 70
-## No tree this close to the squad or to where a wild animal starts.
-const SPAWN_CLEARING: float = 5.0
+## Until the map hands over a period (S-08), every arena grows Triassic plants.
+const FALLBACK_FLORA: StringName = &"triassic"
+const FLORA_SEED: int = 1977
 const EDGE_POSTS: int = 60
 ## Seconds the field stays up after a win or a wipe before the scene changes.
 const END_DELAY: float = 3.0
-const SQUAD_TINT: Color = Color(0.42, 0.56, 0.38)
-const PREY_TINT: Color = Color(0.66, 0.6, 0.42)
-const HUNTER_TINT: Color = Color(0.58, 0.28, 0.21)
+const SQUAD_TINT: Color = Palette.BONE
+const PREY_TINT: Color = Palette.AMBER
+const HUNTER_TINT: Color = Palette.CLAY
 
 var _encounter: EncounterData
 
 @onready var _camera: ThirdPersonCamera = $CameraRig
 @onready var _squad: SquadController = $Squad
 @onready var _director: EncounterDirector = $Director
+@onready var _flora: Node3D = $Flora
+@onready var _tree_fader: TreeFader = $TreeFader
 
 
 func _ready() -> void:
@@ -32,7 +34,7 @@ func _ready() -> void:
 		_encounter = EncounterData.load_by_id(FALLBACK_ENCOUNTER)
 	_build_environment()
 	_build_ground()
-	_scatter_trees()
+	_plant_flora()
 	_mark_edge()
 	_spawn_squad()
 	_spawn_wild()
@@ -131,30 +133,26 @@ func _build_ground() -> void:
 	_add_static_body(Vector3(0.0, -0.5, 0.0), shape, mesh, Color(0.23, 0.29, 0.2))
 
 
-func _scatter_trees() -> void:
+## Plants the period's flora: the same arena every time. Trees go to the fader, which
+## dissolves the ones that hide a dinosaur.
+func _plant_flora() -> void:
+	var flora := ArenaFlora.load_by_id(FALLBACK_FLORA)
+	if flora == null:
+		push_error("No arena flora '%s'" % FALLBACK_FLORA)
+		return
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 1977
+	rng.seed = FLORA_SEED
 	var half := _encounter.arena_radius + GROUND_MARGIN - 4.0
 	var clearings: Array[Vector3] = [Vector3.ZERO]
 	for group in _encounter.groups:
 		clearings.append_array(group.positions())
-	for i in TREE_COUNT:
-		var spot := Vector3(rng.randf_range(-half, half), 0.0, rng.randf_range(-half, half))
-		var clear := true
-		for clearing in clearings:
-			clear = clear and spot.distance_to(clearing) >= SPAWN_CLEARING
-		if not clear:
-			continue
-		var radius := rng.randf_range(0.4, 1.1)
-		var height := rng.randf_range(7.0, 14.0)
-		var shape := CylinderShape3D.new()
-		shape.radius = radius
-		shape.height = height
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = radius * 0.8
-		mesh.bottom_radius = radius
-		mesh.height = height
-		_add_static_body(spot + Vector3.UP * height * 0.5, shape, mesh, Color(0.29, 0.24, 0.19))
+	for group in flora.plants:
+		for place in group.layout(rng, half, clearings):
+			var plant := group.scene.instantiate() as Node3D
+			plant.transform = place
+			_flora.add_child(plant)
+			if group.fades:
+				_tree_fader.add_tree(plant, group)
 
 
 ## A ring of low posts on the arena edge: crossing it is a retreat (or an escape).

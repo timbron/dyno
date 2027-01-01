@@ -16,6 +16,8 @@ distances and no wind.
 - Vary scale 0.7 to 1.1 and rotation. The shader also varies tint by position.
 - Keep the range margins at 0 and the shared `custom_aabb`. With fade off, a margin makes plants
   vanish when they spawn or the camera jumps inside it.
+- Instance parameter `fade` (0 to 1) dissolves a plant down to a low stump and keeps its
+  shadow; `TreeFader` sets it.
 - Tune wind on the materials: `wind_strength`, `wind_direction`.
 - For hundreds of plants, use MultiMesh in map chunks, one node per detail level.
 - Placement: horsetails on wet banks; shrubs in thickets of 3 to 7; conifers in open woodland.
@@ -49,7 +51,7 @@ materials and `.tscn` files, and keeps existing `.import` files.
 ## Not checked
 
 - Frame rate on a real graphics card.
-- Play inside an encounter: nothing places these plants yet.
+- Play by hand. Encounters plant them from `data/arenas/triassic.tres`.
 
 ## Pictures viewed for shape
 

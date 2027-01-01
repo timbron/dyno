@@ -4,6 +4,11 @@ uniform float wind_strength : hint_range(0.0, 3.0) = 0.6;
 uniform vec2 wind_direction = vec2(1.0, 0.35);
 uniform vec3 tip_tint : source_color = vec3(1.0);
 uniform float tint_variation : hint_range(0.0, 0.5) = 0.16;
+// Set per plant by TreeFader: 0 solid, 1 gone.
+instance uniform float fade : hint_range(0.0, 1.0) = 0.0;
+// Metres of trunk a gone plant leaves standing, to mark where it still blocks the way.
+uniform float stump_height = 0.45;
+varying float v_height;
 varying float v_ao;
 varying vec3 v_tint;
 
@@ -16,6 +21,15 @@ vec3 sway(vec3 world, vec3 root, vec4 c, float t) {
 	vec2 dir = normalize(wind_direction);
 	return vec3(dir.x, 0.0, dir.y) * (main_bend + limb) * wind_strength
 			+ vec3(0.0, limb * 0.5 + flutter, 0.0) * wind_strength;
+}
+
+// True for the screen pixels a fading plant gives up. The noise only shows during the short
+// change; at 1 everything above the stump is gone, so no pattern is left on screen.
+bool faded_out(vec2 pixel) {
+	if (v_height < stump_height) {
+		return false;
+	}
+	return fract(52.9829189 * fract(dot(floor(pixel), vec2(0.06711056, 0.00583715)))) < fade;
 }
 
 vec3 plant_tint(vec3 root, vec4 c) {

@@ -97,7 +97,7 @@ OPEN from QA-02:
 | --- | --- | --- |
 | S-05 | World generation: regions, biomes, water, nesting sites, rival territories | 01 |
 | S-06 | Text events with choices and outcomes (data-driven) | 01 |
-| S-07 | Tactical arena built from the map biome | 03 |
+| S-07 | Tactical arena built from the map biome (partly done 2027-01-02: Triassic plants and tree fade; choosing by biome and period needs S-08) | 03 |
 | C-01 | Save and load of `GameState` and world | orchestrator |
 
 ## M4 Lineage
