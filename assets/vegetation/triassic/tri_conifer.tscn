@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/vegetation/triassic/tri_conifer.glb" id="g"]
+[ext_resource type="Material" path="res://assets/vegetation/triassic/conifer_bark.tres" id="m0"]
+[ext_resource type="Material" path="res://assets/vegetation/triassic/conifer_foliage.tres" id="m1"]
+
+[node name="TriConifer" instance=ExtResource("g")]
+
+[node name="Conifer_LOD0" parent="." index="0"]
+custom_aabb = AABB(-3.39, -0.73, -3.24, 6.89, 30.09, 7.06)
+visibility_range_end = 65.0
+surface_material_override/0 = ExtResource("m0")
+surface_material_override/1 = ExtResource("m1")
+
+[node name="Conifer_LOD1" parent="." index="1"]
+custom_aabb = AABB(-3.39, -0.73, -3.24, 6.89, 30.09, 7.06)
+visibility_range_begin = 65.0
+visibility_range_end = 120.0
+surface_material_override/0 = ExtResource("m0")
+surface_material_override/1 = ExtResource("m1")
+
+[node name="Conifer_LOD2" parent="." index="2"]
+custom_aabb = AABB(-3.39, -0.73, -3.24, 6.89, 30.09, 7.06)
+visibility_range_begin = 120.0
+surface_material_override/0 = ExtResource("m0")
+surface_material_override/1 = ExtResource("m1")

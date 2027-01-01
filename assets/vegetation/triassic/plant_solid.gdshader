@@ -1,0 +1,26 @@
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+// Opaque plant parts: trunks, limbs and horsetail stems.
+#include "plant_common.gdshaderinc"
+uniform sampler2D albedo_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D normal_texture : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float normal_scale = 1.0;
+uniform float roughness = 0.9;
+
+void vertex() {
+	vec3 root = MODEL_MATRIX[3].xyz;
+	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	VERTEX = (inverse(MODEL_MATRIX) * vec4(world + sway(world, root, COLOR, TIME), 1.0)).xyz;
+	v_ao = COLOR.a;
+	v_tint = plant_tint(root, COLOR);
+}
+
+void fragment() {
+	ALBEDO = texture(albedo_texture, UV).rgb * v_tint * mix(0.45, 1.0, v_ao);
+	NORMAL_MAP = texture(normal_texture, UV).rgb;
+	NORMAL_MAP_DEPTH = normal_scale;
+	ROUGHNESS = roughness;
+	SPECULAR = 0.25;
+	AO = v_ao;
+	AO_LIGHT_AFFECT = 0.35;
+}
