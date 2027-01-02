@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/vegetation/triassic/tri_ginkgo.glb" id="g"]
+[ext_resource type="Material" path="res://assets/vegetation/triassic/ginkgo_bark.tres" id="m0"]
+[ext_resource type="Material" path="res://assets/vegetation/triassic/ginkgo_foliage.tres" id="m1"]
+
+[node name="TriGinkgo" instance=ExtResource("g")]
+
+[node name="Ginkgo_LOD0" parent="." index="0"]
+custom_aabb = AABB(-5.26, -0.62, -5.43, 10.27, 16.72, 10.47)
+visibility_range_end = 50.0
+surface_material_override/0 = ExtResource("m0")
+surface_material_override/1 = ExtResource("m1")
+
+[node name="Ginkgo_LOD1" parent="." index="1"]
+custom_aabb = AABB(-5.26, -0.62, -5.43, 10.27, 16.72, 10.47)
+visibility_range_begin = 50.0
+visibility_range_end = 100.0
+surface_material_override/0 = ExtResource("m0")
+surface_material_override/1 = ExtResource("m1")
+
+[node name="Ginkgo_LOD2" parent="." index="2"]
+custom_aabb = AABB(-5.26, -0.62, -5.43, 10.27, 16.72, 10.47)
+visibility_range_begin = 100.0
+surface_material_override/0 = ExtResource("m0")
+surface_material_override/1 = ExtResource("m1")

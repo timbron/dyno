@@ -25,8 +25,8 @@ Everything else is read-only for you.
 3. Environment palette stays muted to match the UI: no saturated greens.
 4. Performance budget: 60 fps at 1080p on a mid-range GPU with 40 dinos on screen.
 5. Do not start before the orchestrator confirms the art direction (open question in the GDD).
-6. Make models, textures, rigs, animations and other visual assets with GPT-6.3 Astra
-   (`CLAUDE.md`, rule 11). Claude Code runs the scripts, checks the result and wires it into Godot.
+6. Claude makes small assets (plants, props, sketches, icons). GPT-6.3 Astra makes heavy,
+   high-quality models such as dinosaurs (`CLAUDE.md`, rule 11).
    Name the model used in the asset's `assets/CREDITS.md` entry.
 
 ## Acceptance

@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/vegetation/triassic/tri_heidiphyllum_thicket.glb" id="g"]
+[ext_resource type="Material" path="res://assets/vegetation/triassic/heidiphyllum_bark.tres" id="m0"]
+[ext_resource type="Material" path="res://assets/vegetation/triassic/heidiphyllum_foliage.tres" id="m1"]
+
+[node name="TriHeidiphyllumThicket" instance=ExtResource("g")]
+
+[node name="HeidiphyllumThicket_LOD0" parent="." index="0"]
+custom_aabb = AABB(-2.38, -0.41, -2.32, 4.52, 4.51, 4.61)
+visibility_range_end = 28.0
+surface_material_override/0 = ExtResource("m0")
+surface_material_override/1 = ExtResource("m1")
+
+[node name="HeidiphyllumThicket_LOD1" parent="." index="1"]
+custom_aabb = AABB(-2.38, -0.41, -2.32, 4.52, 4.51, 4.61)
+visibility_range_begin = 28.0
+visibility_range_end = 85.0
+surface_material_override/0 = ExtResource("m0")
+surface_material_override/1 = ExtResource("m1")
+
+[node name="HeidiphyllumThicket_LOD2" parent="." index="2"]
+custom_aabb = AABB(-2.38, -0.41, -2.32, 4.52, 4.51, 4.61)
+visibility_range_begin = 85.0
+surface_material_override/0 = ExtResource("m0")
+surface_material_override/1 = ExtResource("m1")

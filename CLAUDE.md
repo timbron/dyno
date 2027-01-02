@@ -25,9 +25,10 @@ Design is in `docs/GDD.md`. Work is sequenced in `docs/PLAN.md`.
    or a suite it loads such as `tests/combat_suite.gd`
    (`tests/run_tests.gd` is only the loader; it must not name game classes statically).
 10. Do not add plugins, addons or third-party assets without approval from the orchestrator.
-11. Make 3D models and all other visual assets with OpenAI GPT-6.3 Astra (`gpt-6.3-astra`), called
-    from Claude Code. If Astra is not available to you, stop and report it; do not switch to
-    another model. See `docs/agents/07-art-audio.md`.
+11. Visual assets are split by size of job. Claude makes the small ones: plants, props, sketches,
+    icons. OpenAI GPT-6.3 Astra (`gpt-6.3-astra`), called from Claude Code, makes the heavy,
+    high-quality models such as dinosaurs. If a heavy model is due and Astra is not available to
+    you, stop and report it. See `docs/agents/07-art-audio.md`.
 
 ## Before you report done
 
