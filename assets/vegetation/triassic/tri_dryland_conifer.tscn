@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/vegetation/triassic/tri_dryland_conifer.glb" id="g"]
+[ext_resource type="Material" path="res://assets/vegetation/triassic/dryland_bark.tres" id="m0"]
+[ext_resource type="Material" path="res://assets/vegetation/triassic/dryland_conifer_foliage.tres" id="m1"]
+
+[node name="TriDrylandConifer" instance=ExtResource("g")]
+
+[node name="DrylandConifer_LOD0" parent="." index="0"]
+custom_aabb = AABB(-2.90, -0.48, -3.26, 6.68, 7.72, 6.51)
+visibility_range_end = 40.0
+surface_material_override/0 = ExtResource("m0")
+surface_material_override/1 = ExtResource("m1")
+
+[node name="DrylandConifer_LOD1" parent="." index="1"]
+custom_aabb = AABB(-2.90, -0.48, -3.26, 6.68, 7.72, 6.51)
+visibility_range_begin = 40.0
+visibility_range_end = 90.0
+surface_material_override/0 = ExtResource("m0")
+surface_material_override/1 = ExtResource("m1")
+
+[node name="DrylandConifer_LOD2" parent="." index="2"]
+custom_aabb = AABB(-2.90, -0.48, -3.26, 6.68, 7.72, 6.51)
+visibility_range_begin = 90.0
+surface_material_override/0 = ExtResource("m0")
+surface_material_override/1 = ExtResource("m1")

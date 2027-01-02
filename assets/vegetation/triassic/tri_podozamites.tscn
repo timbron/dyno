@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/vegetation/triassic/tri_podozamites.glb" id="g"]
+[ext_resource type="Material" path="res://assets/vegetation/triassic/podozamites_bark.tres" id="m0"]
+[ext_resource type="Material" path="res://assets/vegetation/triassic/podozamites_foliage.tres" id="m1"]
+
+[node name="TriPodozamites" instance=ExtResource("g")]
+
+[node name="Podozamites_LOD0" parent="." index="0"]
+custom_aabb = AABB(-5.00, -0.66, -6.08, 11.26, 18.91, 12.07)
+visibility_range_end = 55.0
+surface_material_override/0 = ExtResource("m0")
+surface_material_override/1 = ExtResource("m1")
+
+[node name="Podozamites_LOD1" parent="." index="1"]
+custom_aabb = AABB(-5.00, -0.66, -6.08, 11.26, 18.91, 12.07)
+visibility_range_begin = 55.0
+visibility_range_end = 110.0
+surface_material_override/0 = ExtResource("m0")
+surface_material_override/1 = ExtResource("m1")
+
+[node name="Podozamites_LOD2" parent="." index="2"]
+custom_aabb = AABB(-5.00, -0.66, -6.08, 11.26, 18.91, 12.07)
+visibility_range_begin = 110.0
+surface_material_override/0 = ExtResource("m0")
+surface_material_override/1 = ExtResource("m1")

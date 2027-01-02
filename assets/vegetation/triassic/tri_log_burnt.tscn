@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/vegetation/triassic/tri_log.glb" id="g"]
+[ext_resource type="Material" path="res://assets/vegetation/triassic/charred_wood.tres" id="m0"]
+
+[node name="TriLogBurnt" instance=ExtResource("g")]
+
+[node name="Log_LOD0" parent="." index="0"]
+custom_aabb = AABB(-5.01, -0.42, -1.12, 9.93, 2.23, 2.39)
+visibility_range_end = 35.0
+surface_material_override/0 = ExtResource("m0")
+
+[node name="Log_LOD1" parent="." index="1"]
+custom_aabb = AABB(-5.01, -0.42, -1.12, 9.93, 2.23, 2.39)
+visibility_range_begin = 35.0
+visibility_range_end = 90.0
+surface_material_override/0 = ExtResource("m0")
+
+[node name="Log_LOD2" parent="." index="2"]
+custom_aabb = AABB(-5.01, -0.42, -1.12, 9.93, 2.23, 2.39)
+visibility_range_begin = 90.0
+surface_material_override/0 = ExtResource("m0")

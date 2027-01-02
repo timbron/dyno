@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/vegetation/triassic/tri_broadleaf.glb" id="g"]
+[ext_resource type="Material" path="res://assets/vegetation/triassic/cycad.tres" id="m0"]
+
+[node name="TriBroadleaf" instance=ExtResource("g")]
+
+[node name="Broadleaf_LOD0" parent="." index="0"]
+custom_aabb = AABB(-1.33, -0.33, -1.70, 3.17, 1.61, 3.01)
+visibility_range_end = 26.0
+surface_material_override/0 = ExtResource("m0")
+
+[node name="Broadleaf_LOD1" parent="." index="1"]
+custom_aabb = AABB(-1.33, -0.33, -1.70, 3.17, 1.61, 3.01)
+visibility_range_begin = 26.0
+visibility_range_end = 75.0
+surface_material_override/0 = ExtResource("m0")
+
+[node name="Broadleaf_LOD2" parent="." index="2"]
+custom_aabb = AABB(-1.33, -0.33, -1.70, 3.17, 1.61, 3.01)
+visibility_range_begin = 75.0
+surface_material_override/0 = ExtResource("m0")

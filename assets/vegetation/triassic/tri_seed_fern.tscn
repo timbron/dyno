@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/vegetation/triassic/tri_seed_fern.glb" id="g"]
+[ext_resource type="Material" path="res://assets/vegetation/triassic/seed_fern.tres" id="m0"]
+
+[node name="TriSeedFern" instance=ExtResource("g")]
+
+[node name="SeedFern_LOD0" parent="." index="0"]
+custom_aabb = AABB(-1.41, -0.34, -1.28, 2.74, 2.10, 2.60)
+visibility_range_end = 28.0
+surface_material_override/0 = ExtResource("m0")
+
+[node name="SeedFern_LOD1" parent="." index="1"]
+custom_aabb = AABB(-1.41, -0.34, -1.28, 2.74, 2.10, 2.60)
+visibility_range_begin = 28.0
+visibility_range_end = 80.0
+surface_material_override/0 = ExtResource("m0")
+
+[node name="SeedFern_LOD2" parent="." index="2"]
+custom_aabb = AABB(-1.41, -0.34, -1.28, 2.74, 2.10, 2.60)
+visibility_range_begin = 80.0
+surface_material_override/0 = ExtResource("m0")
