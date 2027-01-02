@@ -12,6 +12,8 @@ distances and no wind.
 | `tri_conifer.tscn` | Araucarioxylon-type conifer | 28 m | 65 m, 120 m | Trunk only |
 | `tri_horsetail.tscn` | Giant horsetail, *Equisetites arenaceus* | up to 4 m | 26 m, 85 m | None: walk-through cover |
 | `tri_shrub.tscn` | Shrub, *Laurozamites powellii* | about 1.5 m | 28 m, 80 m | None: walk-through cover |
+| `tri_fern.tscn` | Ground fern patch, *Cladophlebis* type | about 0.7 m high, 2 m wide | 20 m, 70 m | None |
+| `tri_dicroidium.tscn` | *Dicroidium* seed-fern tree | about 24 m | 60 m, 115 m | Trunk only |
 
 - Vary scale 0.7 to 1.1 and rotation. The shader also varies tint by position.
 - Keep the range margins at 0 and the shared `custom_aabb`. With fade off, a margin makes plants
@@ -27,6 +29,8 @@ distances and no wind.
 | --- | --- | --- |
 | Conifer | Trunk, thin bark, branch angle | Crown and leaves: none are tied to these trunks. Fossil trees reached about 59 m; 28 m keeps the camera usable |
 | Horsetail | Ringed untapered stems, dome tip, cones in threes | Longer node spacing, stand density |
+| Fern | Twice-divided frond, sickle-shaped leaflets | Crown shape, borrowed from living relatives (royal ferns) |
+| *Dicroidium* | Leaf forked near its base, leaves in tufts on short shoots, flaking bark, ginkgo-like branching | Crown outline, leaves larger than most fossils so the fork reads |
 | Shrub | Leaf shape | Whole plant, borrowed from relatives. Leaves are about twice fossil length so they read on screen |
 
 All colours are inferred. *E. arenaceus* is a European species; the other two are from Arizona and
@@ -40,6 +44,8 @@ Needs Python 3.13 with `bpy` 5.3, `numpy`, `scipy` and `Pillow`. From `scripts/`
 python horsetail.py
 python shrub.py
 python conifer.py
+python fern.py
+python dicroidium.py
 python make_scenes.py
 ```
 

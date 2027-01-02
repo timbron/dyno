@@ -13,6 +13,8 @@ PLANTS = {  # file: (node name, materials, switch distances in metres)
     "tri_conifer": ("Conifer", ["conifer_bark", "conifer_foliage"], (65, 120)),
     "tri_horsetail": ("Horsetail", ["horsetail"], (26, 85)),
     "tri_shrub": ("Shrub", ["shrub"], (28, 80)),
+    "tri_fern": ("Fern", ["fern"], (20, 70)),
+    "tri_dicroidium": ("Dicroidium", ["dicroidium_bark", "dicroidium_foliage"], (60, 115)),
 }
 
 
@@ -118,6 +120,9 @@ if __name__ == "__main__":
     material("horsetail", "plant_solid",
              {"roughness": 0.72, "tip_tint": "Color(1.06, 1.08, 0.88, 1)", "wind_strength": 0.35})
     material("shrub", "plant_cutout", {"roughness": 0.62, "wind_strength": 0.35})
+    material("fern", "plant_cutout", {"roughness": 0.75, "wind_strength": 0.35})
+    material("dicroidium_bark", "plant_solid", {"tint_variation": 0.08})
+    material("dicroidium_foliage", "plant_cutout", {"cutoff": 0.38, "roughness": 0.8})
     for file, (node, mats, switches) in PLANTS.items():
         glb_import(file)
         scene(file, node, mats, switches)

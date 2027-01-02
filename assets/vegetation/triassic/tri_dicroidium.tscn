@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/vegetation/triassic/tri_dicroidium.glb" id="g"]
+[ext_resource type="Material" path="res://assets/vegetation/triassic/dicroidium_bark.tres" id="m0"]
+[ext_resource type="Material" path="res://assets/vegetation/triassic/dicroidium_foliage.tres" id="m1"]
+
+[node name="TriDicroidium" instance=ExtResource("g")]
+
+[node name="Dicroidium_LOD0" parent="." index="0"]
+custom_aabb = AABB(-7.74, -0.76, -6.97, 16.32, 24.78, 14.71)
+visibility_range_end = 60.0
+surface_material_override/0 = ExtResource("m0")
+surface_material_override/1 = ExtResource("m1")
+
+[node name="Dicroidium_LOD1" parent="." index="1"]
+custom_aabb = AABB(-7.74, -0.76, -6.97, 16.32, 24.78, 14.71)
+visibility_range_begin = 60.0
+visibility_range_end = 115.0
+surface_material_override/0 = ExtResource("m0")
+surface_material_override/1 = ExtResource("m1")
+
+[node name="Dicroidium_LOD2" parent="." index="2"]
+custom_aabb = AABB(-7.74, -0.76, -6.97, 16.32, 24.78, 14.71)
+visibility_range_begin = 115.0
+surface_material_override/0 = ExtResource("m0")
+surface_material_override/1 = ExtResource("m1")
