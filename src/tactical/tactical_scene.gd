@@ -65,7 +65,7 @@ func _on_encounter_finished(result: EncounterResult) -> void:
 		return
 	var next := SceneRouter.STRATEGIC_MAP
 	if result.outcome == EncounterResult.Outcome.DIED:
-		next = SceneRouter.MAIN_MENU
+		next = SceneRouter.NEXT_LIFE
 	# Connected to this node, so the timer does nothing if the scene is gone by then.
 	get_tree().create_timer(END_DELAY).timeout.connect(_leave.bind(next))
 

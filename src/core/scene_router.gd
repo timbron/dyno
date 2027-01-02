@@ -6,6 +6,7 @@ const MAIN_MENU: String = "res://scenes/ui/main_menu.tscn"
 const SPECIES_SELECT: String = "res://scenes/ui/species_select.tscn"
 const STRATEGIC_MAP: String = "res://scenes/strategic/strategic_map.tscn"
 const GLOBE: String = "res://scenes/strategic/globe.tscn"
+const NEXT_LIFE: String = "res://scenes/ui/next_life.tscn"
 const TACTICAL: String = "res://scenes/tactical/tactical.tscn"
 
 

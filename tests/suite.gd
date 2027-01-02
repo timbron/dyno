@@ -5,6 +5,7 @@ extends RefCounted
 const SCENES: Array[String] = [
 	"res://scenes/ui/main_menu.tscn",
 	"res://scenes/ui/species_select.tscn",
+	"res://scenes/ui/next_life.tscn",
 	"res://scenes/strategic/globe.tscn",
 	"res://scenes/strategic/strategic_map.tscn",
 	"res://scenes/tactical/tactical.tscn",

@@ -106,7 +106,7 @@ OPEN from QA-02:
 | P-02 | Ability resources and four-slot bar; Bull Rush, Ambush, Pounce, Roar | 05 / 03 |
 | P-03 | Mutation resources, deed tracking, stat effects | 05 |
 | P-04 | Age stages change stats and size; elder decline | 02 / 05 |
-| P-05 | Mating, nest, inheritance, next-generation start | 05 / 01 |
+| P-05 | Mating, nest, inheritance, next-generation start (offspring or leap screen done 2027-01-02; mating, nest and inheritance open) | 05 / 01 |
 | U-04 | Evolution screen per design: skills, DNA strand, lineage tree | 06 |
 
 ## M5 Ecosystem, M6 Polish

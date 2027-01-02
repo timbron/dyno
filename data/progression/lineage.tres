@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="LineageConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/progression/lineage_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+offspring_years = 20.0
+leap_years = 10000000.0
