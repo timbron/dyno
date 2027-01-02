@@ -4,11 +4,20 @@ extends Resource
 ## data/world/globes/, named after its id.
 
 const DIRECTORY: String = "res://data/world/globes/"
+const COAST: String = "res://assets/world/coast/%d.png"
+## Oldest first.
+const PERIODS: Array[StringName] = [&"triassic", &"jurassic", &"cretaceous"]
+## Ages with a coastline frame, oldest first. The source has no others in this span.
+const FRAMES: Array[int] = [
+	220, 205, 200, 195, 185, 180, 170, 165, 160, 155, 150,
+	140, 135, 130, 125, 120, 105, 95, 90, 85, 80,
+]
 
 @export var id: StringName = &"unknown"
 @export var title: String = ""
-## Equirectangular mask made by tools/make_globe_mask.py: R land, G shelf, B coast.
-@export_file("*.png") var mask_path: String = ""
+## Age in million years; one of FRAMES.
+@export var age: int = 220
+@export var period_name: String = ""
 @export var credit: String = ""
 ## How far the belt borders wander, in degrees of latitude; new each run.
 @export var border_wander: float = 8.0
@@ -19,6 +28,21 @@ const DIRECTORY: String = "res://data/world/globes/"
 ## Where the camera looks when a life is about to begin.
 @export var start_latitude: float = 10.0
 @export var start_longitude: float = -40.0
+
+
+## The coastline frame of an age, made by tools/make_globe_mask.py.
+static func coast_at(million_years: int) -> Image:
+	return load(COAST % million_years) as Image
+
+
+## The frames either side of an age, as (older, younger); the same one twice on a frame.
+static func frames_around(million_years: float) -> Vector2i:
+	var older := FRAMES[0]
+	for frame in FRAMES:
+		if frame <= million_years:
+			return Vector2i(frame if frame == million_years else older, frame)
+		older = frame
+	return Vector2i(older, older)
 
 
 static func load_by_id(config_id: StringName) -> GlobeConfig:

@@ -21,7 +21,11 @@ var _dots: MultiMesh
 
 
 func _ready() -> void:
-	world = WorldMap.new(WorldConfig.load_by_id(GameState.period), GameState.region_seed())
+	var config := WorldConfig.load_by_id(GameState.period)
+	if config == null:
+		# Later periods have no regional recipe yet and borrow the Triassic one.
+		config = WorldConfig.load_by_id(GlobeConfig.PERIODS[0])
+	world = WorldMap.new(config, GameState.region_seed())
 	_view.build(world)
 	_destination = GameState.map_position
 	_place_tokens()

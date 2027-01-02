@@ -1,6 +1,7 @@
 extends Node3D
 ## The whole Earth: drag or movement keys turn it, the wheel zooms, a click chooses a place.
-## A new life picks its start here. Later visits only look, and lead back to the regional map.
+## A new life picks its period and start here. Later visits only look, and lead back to the
+## regional map. Changing period plays the coastlines drifting from one age to the other.
 
 const RADIUS: float = 10.0
 const NEAREST: float = 15.0
@@ -14,8 +15,12 @@ const CLICK_SLACK: float = 6.0
 const MAX_TILT: float = 85.0
 ## Names turned further than this from the camera are hidden (cosine of the angle).
 const LABEL_FACING: float = 0.55
+## Million years that pass on screen each second while the coasts drift.
+const DRIFT_SPEED: float = 14.0
 
 var globe: GlobeMap
+## The age on screen in million years; between two periods while the coasts drift.
+var shown_age: float = 220.0
 ## The chosen place, Vector2.INF while there is none.
 var selected: Vector2 = Vector2.INF
 
@@ -27,6 +32,13 @@ var _pressed_at: Vector2 = Vector2.INF
 var _dragged: bool = false
 var _marker: MeshInstance3D
 var _labels: Array[Label3D] = []
+var _material: ShaderMaterial
+var _age_from: float
+var _tints: Dictionary = {}
+var _frames: Vector2i = Vector2i.ZERO
+var _title: Label
+var _legend: VBoxContainer
+var _period_buttons: Dictionary = {}
 var _info: Label
 var _button: Button
 
@@ -37,17 +49,63 @@ func _ready() -> void:
 	globe = GlobeMap.new(GlobeConfig.load_by_id(GameState.period), GameState.world_seed)
 	_choosing = GameState.start_point == Vector2.INF
 	_focus = Vector2(globe.config.start_longitude, globe.config.start_latitude)
+	shown_age = globe.config.age
+	_age_from = shown_age
 	_build_globe()
-	_build_labels()
 	_build_marker()
 	_build_ui()
+	_show_period_details()
 	if not _choosing:
 		_focus = GameState.start_point
 		select(GameState.start_point)
 	_place_camera()
 
 
+## Switches the globe to another period; the coasts drift there over a few seconds.
+func show_period(period: StringName) -> void:
+	if period == globe.config.id or is_drifting():
+		return
+	_set_tints(&"from")
+	_age_from = shown_age
+	globe = GlobeMap.new(GlobeConfig.load_by_id(period), GameState.world_seed)
+	_set_tints(&"to")
+	_material.set_shader_parameter(&"tint_blend", 0.0)
+	_marker.visible = false
+	selected = Vector2.INF
+	for button_id: StringName in _period_buttons:
+		var choice := _period_buttons[button_id] as Button
+		choice.set_pressed_no_signal(button_id == period)
+		choice.disabled = true
+	_legend.visible = false
+	_info.text = "The continents are drifting..."
+	if _choosing:
+		_button.text = "Choose a place"
+		_button.disabled = true
+	for label in _labels:
+		label.visible = false
+
+
+func is_drifting() -> bool:
+	return shown_age != float(globe.config.age)
+
+
+## Moves the drift on by [param delta] seconds.
+func drift(delta: float) -> void:
+	if not is_drifting():
+		return
+	var goal := float(globe.config.age)
+	shown_age = move_toward(shown_age, goal, DRIFT_SPEED * delta)
+	_show_coast()
+	var done := inverse_lerp(_age_from, goal, shown_age)
+	_material.set_shader_parameter(&"tint_blend", smoothstep(0.0, 1.0, done))
+	_title.text = "%d million years ago" % roundi(shown_age)
+	if not is_drifting():
+		_show_period_details()
+
+
 func select(place: Vector2) -> void:
+	if is_drifting():
+		return
 	selected = place
 	var biome := globe.biome_at(place)
 	var where := "Open sea" if biome == null else biome.display_name
@@ -68,6 +126,7 @@ func can_start() -> bool:
 
 
 func _process(delta: float) -> void:
+	drift(delta)
 	var turn := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
 	if turn != Vector2.ZERO:
 		_turn(Vector2(turn.x, -turn.y) * KEY_SPEED * delta)
@@ -135,6 +194,7 @@ func _on_button() -> void:
 	if not _choosing:
 		SceneRouter.go_to(SceneRouter.STRATEGIC_MAP)
 	elif can_start():
+		GameState.period = globe.config.id
 		GameState.choose_start(selected)
 		SceneRouter.go_to(SceneRouter.STRATEGIC_MAP)
 
@@ -145,21 +205,68 @@ func _build_globe() -> void:
 	sphere.height = RADIUS * 2.0
 	sphere.radial_segments = 128
 	sphere.rings = 64
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://src/strategic/globe.gdshader")
-	material.set_shader_parameter(&"mask", ImageTexture.create_from_image(globe.mask))
-	material.set_shader_parameter(&"tint", ImageTexture.create_from_image(globe.tint_image()))
-	material.set_shader_parameter(&"ocean", globe.config.ocean_color)
-	material.set_shader_parameter(&"shelf", globe.config.shelf_color)
-	material.set_shader_parameter(&"choosing", 1.0 if _choosing else 0.0)
+	_material = ShaderMaterial.new()
+	_material.shader = preload("res://src/strategic/globe.gdshader")
+	_set_tints(&"from")
+	_set_tints(&"to")
+	_material.set_shader_parameter(&"ocean", globe.config.ocean_color)
+	_material.set_shader_parameter(&"shelf", globe.config.shelf_color)
+	_material.set_shader_parameter(&"choosing", 1.0 if _choosing else 0.0)
+	_show_coast()
 	var node := MeshInstance3D.new()
 	node.name = "Earth"
 	node.mesh = sphere
-	node.material_override = material
+	node.material_override = _material
 	add_child(node)
 
 
+## Gives the shader the belt colours of the current globe, as the "from" or the "to" side.
+func _set_tints(side: StringName) -> void:
+	if not _tints.has(globe.config.id):
+		_tints[globe.config.id] = [
+			ImageTexture.create_from_image(globe.tint_image(false)),
+			ImageTexture.create_from_image(globe.tint_image(true)),
+		]
+	_material.set_shader_parameter("tint_%s" % side, _tints[globe.config.id][0])
+	_material.set_shader_parameter("shore_%s" % side, _tints[globe.config.id][1])
+
+
+## Hands the shader the two coastline frames either side of the age on screen.
+func _show_coast() -> void:
+	var frames := GlobeConfig.frames_around(shown_age)
+	if _frames != frames:
+		_frames = frames
+		for entry: Array in [[&"coast_from", frames.x], [&"coast_to", frames.y]]:
+			var image := GlobeConfig.coast_at(entry[1])
+			_material.set_shader_parameter(entry[0], ImageTexture.create_from_image(image))
+	var blend := 0.0
+	if frames.x != frames.y:
+		blend = inverse_lerp(frames.x, frames.y, shown_age)
+	_material.set_shader_parameter(&"coast_blend", blend)
+
+
+## Title, belt key, names and marker of the period now on screen.
+func _show_period_details() -> void:
+	_set_tints(&"from")
+	_material.set_shader_parameter(&"tint_blend", 0.0)
+	_title.text = globe.config.title
+	_legend.visible = true
+	for choice: Button in _period_buttons.values():
+		choice.disabled = false
+	_build_legend()
+	_build_labels()
+	_place_camera()
+	_info.text = "Drag to turn  ·  Wheel to zoom  ·  Click a place to begin"
+	if not _choosing and globe.config.id == GameState.period:
+		select(GameState.start_point)
+	elif not _choosing:
+		_info.text = "How the world looks in another period"
+
+
 func _build_labels() -> void:
+	for old in _labels:
+		old.queue_free()
+	_labels.clear()
 	for entry in globe.config.labels:
 		var label := Label3D.new()
 		label.text = entry.text
@@ -169,10 +276,40 @@ func _build_labels() -> void:
 		label.modulate = Palette.BONE
 		label.outline_modulate = Palette.CANOPY
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		# Names near the edge would sink into the globe; those behind it are hidden instead.
+		label.no_depth_test = true
 		var place := Vector2(entry.longitude, entry.latitude)
 		label.position = GlobeMap.direction(place) * (RADIUS * 1.06)
 		add_child(label)
 		_labels.append(label)
+
+
+func _on_period(period: StringName) -> void:
+	# Pressing the period already shown must not leave its button up.
+	(_period_buttons[period] as Button).set_pressed_no_signal(true)
+	show_period(period)
+
+
+func _build_legend() -> void:
+	for old in _legend.get_children():
+		_legend.remove_child(old)
+		old.queue_free()
+	var listed: Array[String] = []
+	for biome in globe.config.biomes:
+		if listed.has(biome.display_name):
+			continue
+		listed.append(biome.display_name)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override(&"separation", 8)
+		var swatch := ColorRect.new()
+		swatch.color = biome.color
+		swatch.custom_minimum_size = Vector2(14.0, 14.0)
+		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(swatch)
+		var note := "  (playable)" if biome.playable else ""
+		var tone := Palette.BONE if biome.playable else Palette.LICHEN
+		row.add_child(JungleTheme.label(biome.display_name + note, tone, 13))
+		_legend.add_child(row)
 
 
 func _build_marker() -> void:
@@ -201,21 +338,22 @@ func _build_ui() -> void:
 
 	var legend := PanelContainer.new()
 	root.add_child(legend)
-	var rows := VBoxContainer.new()
-	legend.add_child(rows)
-	rows.add_child(JungleTheme.label(globe.config.title, Palette.BONE, 22))
-	for biome in globe.config.biomes:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override(&"separation", 8)
-		var swatch := ColorRect.new()
-		swatch.color = biome.color
-		swatch.custom_minimum_size = Vector2(14.0, 14.0)
-		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(swatch)
-		var note := "  (playable)" if biome.playable else ""
-		var tone := Palette.BONE if biome.playable else Palette.LICHEN
-		row.add_child(JungleTheme.label(biome.display_name + note, tone, 13))
-		rows.add_child(row)
+	var column := VBoxContainer.new()
+	legend.add_child(column)
+	var periods := HBoxContainer.new()
+	column.add_child(periods)
+	for period in GlobeConfig.PERIODS:
+		var choice := Button.new()
+		choice.text = GlobeConfig.load_by_id(period).period_name
+		choice.toggle_mode = true
+		choice.button_pressed = period == globe.config.id
+		choice.pressed.connect(_on_period.bind(period))
+		periods.add_child(choice)
+		_period_buttons[period] = choice
+	_title = JungleTheme.label("", Palette.BONE, 22)
+	column.add_child(_title)
+	_legend = VBoxContainer.new()
+	column.add_child(_legend)
 	legend.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 24)
 
 	var bar := PanelContainer.new()

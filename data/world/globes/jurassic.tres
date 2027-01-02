@@ -1,0 +1,94 @@
+[gd_resource type="Resource" script_class="GlobeConfig" load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://src/strategic/globe_config.gd" id="1"]
+[ext_resource type="Script" path="res://src/strategic/globe_biome.gd" id="2"]
+[ext_resource type="Script" path="res://src/strategic/globe_label.gd" id="3"]
+
+[sub_resource type="Resource" id="polar"]
+script = ExtResource("2")
+id = &"jurassic_polar"
+display_name = "Polar conifer forest"
+color = Color(0.34, 0.48, 0.42, 1)
+south = 55.0
+north = 90.0
+
+[sub_resource type="Resource" id="south"]
+script = ExtResource("2")
+id = &"jurassic_south"
+display_name = "Polar conifer forest"
+color = Color(0.34, 0.48, 0.42, 1)
+south = -90.0
+north = -55.0
+
+[sub_resource type="Resource" id="tropic"]
+script = ExtResource("2")
+id = &"jurassic_tropic"
+display_name = "Dry tropics"
+color = Color(0.8, 0.62, 0.36, 1)
+south = -20.0
+north = 20.0
+
+[sub_resource type="Resource" id="shore"]
+script = ExtResource("2")
+id = &"jurassic_shore"
+display_name = "Fern coast"
+color = Color(0.2, 0.42, 0.24, 1)
+south = -90.0
+north = 90.0
+coastal = true
+
+[sub_resource type="Resource" id="fern"]
+script = ExtResource("2")
+id = &"jurassic_fern"
+display_name = "Conifer and fern country"
+color = Color(0.46, 0.5, 0.22, 1)
+playable = true
+south = -90.0
+north = 90.0
+
+[sub_resource type="Resource" id="label0"]
+script = ExtResource("3")
+text = "Asia"
+latitude = 46.0
+longitude = 92.0
+size = 64
+
+[sub_resource type="Resource" id="label1"]
+script = ExtResource("3")
+text = "North America"
+latitude = 48.0
+longitude = -45.0
+size = 48
+
+[sub_resource type="Resource" id="label2"]
+script = ExtResource("3")
+text = "Gondwana"
+latitude = -22.0
+longitude = 5.0
+size = 64
+
+[sub_resource type="Resource" id="label3"]
+script = ExtResource("3")
+text = "Tethys Ocean"
+latitude = -4.0
+longitude = 74.0
+size = 48
+
+[sub_resource type="Resource" id="label4"]
+script = ExtResource("3")
+text = "Panthalassa"
+latitude = -6.0
+longitude = -140.0
+size = 60
+
+[resource]
+script = ExtResource("1")
+id = &"jurassic"
+title = "Jurassic  ·  150 million years ago"
+age = 150
+period_name = "Jurassic"
+credit = "Coastlines: Kocsis and Scotese 2021, PALEOMAP, CC BY 4.0"
+biomes = Array[ExtResource("2")]([SubResource("polar"), SubResource("south"), SubResource("tropic"), SubResource("shore"), SubResource("fern")])
+labels = Array[ExtResource("3")]([SubResource("label0"), SubResource("label1"), SubResource("label2"), SubResource("label3"), SubResource("label4")])
+start_latitude = 30.0
+start_longitude = -30.0

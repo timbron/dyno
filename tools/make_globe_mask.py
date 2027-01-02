@@ -1,12 +1,17 @@
-"""Builds the globe's land mask from the PALEOMAP PaleoCoastlines.
+"""Builds the globe's coastline frames from the PALEOMAP PaleoCoastlines.
 
-Usage: python3 make_globe_mask.py <paleoCoastlines repo> <age in Ma> <out.png>
+Usage: python3 make_globe_mask.py <paleoCoastlines repo> <out directory>
 Needs pyshp, numpy, Pillow and scipy. Data: https://github.com/adamkocsis/2019-07-04_paleoCoastlines
 
-Equirectangular, longitude -180..180 left to right, latitude 90..-90 top to bottom.
-R = land, G = land or shallow shelf, B = land within COAST_DEGREES of water.
+One <age>.png for every age the source has from OLDEST to YOUNGEST (about every 5 million years,
+with gaps); list them in GlobeConfig.FRAMES. Equirectangular, longitude -180..180 left to right, latitude 90..-90 top to bottom.
+R = distance to the coast of the land, G = the same for land or shallow shelf: 0.5 is the
+coast, higher is inside, REACH_DEGREES from it is 0 or 1. Blending two ages therefore moves
+the coast between them. B = land within COAST_DEGREES of water.
 """
 
+import pathlib
+import re
 import sys
 
 import numpy as np
@@ -14,7 +19,9 @@ import shapefile
 from PIL import Image, ImageDraw
 from scipy import ndimage
 
-WIDTH, HEIGHT, OVER = 2048, 1024, 2
+WIDTH, HEIGHT, OVER = 1024, 512, 4
+OLDEST, YOUNGEST = 220, 80
+REACH_DEGREES = 12.0
 COAST_DEGREES = 5.0
 
 
@@ -40,16 +47,36 @@ def raster(path):
     return np.asarray(image.resize((WIDTH, HEIGHT), Image.BOX))
 
 
-def main():
-    repo, age, out = sys.argv[1:4]
-    base = f"{repo}/data/PaleoMAP/2020-08-10_v7"
+def degrees_from(cells):
+    """For every cell, how far the nearest false cell is; east and west wrap around."""
+    wide = np.pad(cells, ((0, 0), (WIDTH // 4, WIDTH // 4)), mode="wrap")
+    return ndimage.distance_transform_edt(wide)[:, WIDTH // 4 : -WIDTH // 4] * 360 / WIDTH
+
+
+def signed(cover):
+    inside = cover > 127
+    distance = degrees_from(inside) - degrees_from(~inside)
+    # Half a cell off each side, so the coast falls between the two cells.
+    distance -= np.sign(distance) * 180 / WIDTH
+    return np.clip(127.5 + distance / REACH_DEGREES * 127.5, 0, 255).astype(np.uint8)
+
+
+def frame(base, age):
     land = raster(f"{base}/CS/{age}Ma_CS_v7.shp")
     shelf = np.maximum(land, raster(f"{base}/CM/{age}Ma_CM_v7.shp"))
-    # Wrap east and west so the date line is not treated as an edge.
-    wide = np.pad(land > 127, ((0, 0), (WIDTH // 4, WIDTH // 4)), mode="wrap")
-    inland = ndimage.distance_transform_edt(wide)[:, WIDTH // 4 : -WIDTH // 4]
-    coast = ((land > 127) & (inland * 360 / WIDTH <= COAST_DEGREES)) * 255
-    Image.fromarray(np.dstack([land, shelf, coast.astype(np.uint8)])).save(out, optimize=True)
+    coast = ((land > 127) & (degrees_from(land > 127) <= COAST_DEGREES)) * 255
+    return np.dstack([signed(land), signed(shelf), coast.astype(np.uint8)])
+
+
+def main():
+    repo, out = sys.argv[1:3]
+    base = f"{repo}/data/PaleoMAP/2020-08-10_v7"
+    names = [re.match(r"(\d+)Ma_", path.name) for path in pathlib.Path(base, "CS").glob("*.shp")]
+    for age in sorted((int(name[1]) for name in names if name), reverse=True):
+        if not YOUNGEST <= age <= OLDEST:
+            continue
+        Image.fromarray(frame(base, age)).save(f"{out}/{age}.png", optimize=True)
+        print(age)
 
 
 if __name__ == "__main__":

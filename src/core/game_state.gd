@@ -31,6 +31,7 @@ var last_encounter: EncounterResult
 
 func start_new_life(chosen: SpeciesData) -> void:
 	species = chosen
+	period = &"triassic"
 	day = 1
 	hour = 6.0
 	world_seed = randi()
@@ -55,7 +56,7 @@ func choose_start(place: Vector2) -> void:
 func region_seed() -> int:
 	if start_point == Vector2.INF:
 		return world_seed
-	return hash([world_seed, floori(start_point.x / 6.0), floori(start_point.y / 6.0)])
+	return hash([world_seed, period, floori(start_point.x / 6.0), floori(start_point.y / 6.0)])
 
 
 ## The map calls this as the party walks into a marker, before going to the tactical scene.

@@ -12,7 +12,7 @@ var _wander: FastNoiseLite
 
 func _init(globe_config: GlobeConfig, seed_value: int) -> void:
 	config = globe_config
-	mask = load(config.mask_path) as Image
+	mask = GlobeConfig.coast_at(config.age)
 	_wander = FastNoiseLite.new()
 	_wander.seed = hash([seed_value, &"globe"])
 	_wander.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -62,9 +62,13 @@ func biome_at(place: Vector2) -> GlobeBiome:
 
 ## The belt a place would belong to if it were land.
 func climate_at(place: Vector2) -> GlobeBiome:
+	return belt_at(place, _sample(place).b > 0.5)
+
+
+## The belt at a place, either as country near the sea or as inland country.
+func belt_at(place: Vector2, coastal: bool) -> GlobeBiome:
 	var at := direction(place)
 	var lat := place.y + _wander.get_noise_3d(at.x, at.y, at.z) * config.border_wander
-	var coastal := _sample(place).b > 0.5
 	for biome in config.biomes:
 		if lat < biome.south or lat > biome.north or place.x < biome.east_of:
 			continue
@@ -74,12 +78,13 @@ func climate_at(place: Vector2) -> GlobeBiome:
 	return config.biomes.back()
 
 
-## Belt colours for the whole globe, one pixel per degree. Alpha marks playable country.
-func tint_image() -> Image:
+## Belt colours for the whole globe, one pixel per degree: as if all of it were near the sea,
+## or none of it. Alpha marks playable country.
+func tint_image(coastal: bool) -> Image:
 	var image := Image.create(360, 180, false, Image.FORMAT_RGBA8)
 	for row in 180:
 		for column in 360:
-			var biome := climate_at(Vector2(column - 179.5, 89.5 - row))
+			var biome := belt_at(Vector2(column - 179.5, 89.5 - row), coastal)
 			image.set_pixel(column, row, Color(biome.color, 1.0 if biome.playable else 0.0))
 	return image
 

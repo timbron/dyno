@@ -3,6 +3,7 @@ extends RefCounted
 ## counters. Classes are built through load(), as in encounter_suite.gd.
 
 const MAP_SCENE: String = "res://scenes/strategic/strategic_map.tscn"
+const GLOBE_SCENE: String = "res://scenes/strategic/globe.tscn"
 const TACTICAL_SCENE: String = "res://scenes/tactical/tactical.tscn"
 const WORLD_SCRIPT: String = "res://src/strategic/world_map.gd"
 const CONFIG_PATH: String = "res://data/world/triassic.tres"
@@ -21,6 +22,7 @@ func run(tree: SceneTree, suite: RefCounted) -> void:
 	await _test_arena_matches(tree)
 	_test_globe()
 	await _test_choosing_a_start(tree)
+	await _test_periods(tree)
 
 
 func _check(condition: bool, description: String) -> void:
@@ -157,7 +159,7 @@ func _test_choosing_a_start(tree: SceneTree) -> void:
 	GameState.start_new_life(null)
 	GameState.world_seed = 42
 	_check(GameState.region_seed() == 42, "no start chosen yet")
-	var view := (load("res://scenes/strategic/globe.tscn") as PackedScene).instantiate()
+	var view := (load(GLOBE_SCENE) as PackedScene).instantiate()
 	tree.root.add_child(view)
 	await tree.process_frame
 	view.call("select", Vector2(-160.0, 0.0))
@@ -173,3 +175,44 @@ func _test_choosing_a_start(tree: SceneTree) -> void:
 	_check(GameState.region_seed() != first, "another region is other country")
 	GameState.start_new_life(null)
 	_check(GameState.start_point == Vector2.INF, "a new life chooses again")
+
+
+func _test_periods(tree: SceneTree) -> void:
+	var script: GDScript = load("res://src/strategic/globe_config.gd")
+	_check(script.call("frames_around", 190.0) == Vector2i(195, 185), "190 Ma is between frames")
+	_check(script.call("frames_around", 150.0) == Vector2i(150, 150), "150 Ma is on a frame")
+	for age: int in script.get_script_constant_map()["FRAMES"]:
+		_check(script.call("coast_at", age) != null, "there is a coastline for %d Ma" % age)
+	GameState.start_new_life(null)
+	var view := (load(GLOBE_SCENE) as PackedScene).instantiate()
+	tree.root.add_child(view)
+	await tree.process_frame
+	for period: StringName in [&"jurassic", &"cretaceous", &"triassic", &"cretaceous"]:
+		view.call("show_period", period)
+		_check(view.call("is_drifting"), "the coasts drift to the %s" % period)
+		view.call("select", Vector2(0.0, 0.0))
+		_check(not view.call("can_start"), "no start while they move")
+		view.call("drift", 60.0)
+		_check(not view.call("is_drifting"), "and arrive")
+		var globe: RefCounted = view.get("globe")
+		_check(_can_start_somewhere(view, globe), "a life can start in the %s" % period)
+	view.free()
+	GameState.period = &"cretaceous"
+	GameState.choose_start(Vector2(-90.0, 45.0))
+	var map := (load(MAP_SCENE) as PackedScene).instantiate()
+	tree.root.add_child(map)
+	await tree.process_frame
+	_check(map.get("world") != null, "a later period has a regional map")
+	map.free()
+	GameState.start_new_life(null)
+	_check(GameState.period == &"triassic", "a new life starts over in the Triassic")
+
+
+func _can_start_somewhere(view: Node, globe: RefCounted) -> bool:
+	for lat in range(-60, 61, 5):
+		for lon in range(-180, 180, 10):
+			var biome: Resource = globe.call("biome_at", Vector2(lon, lat))
+			if biome != null and biome.get("playable"):
+				view.call("select", Vector2(lon, lat))
+				return view.call("can_start")
+	return false
