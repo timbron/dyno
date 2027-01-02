@@ -3,7 +3,7 @@ extends RefCounted
 ## Classes are built through load(), as in encounter_suite.gd.
 
 const TACTICAL_SCENE: String = "res://scenes/tactical/tactical.tscn"
-const FLORA_PATH: String = "res://data/arenas/triassic.tres"
+const FLORA_PATH: String = "res://data/arenas/triassic_forest.tres"
 const GROUP_SCRIPT: String = "res://src/tactical/plant_group.gd"
 const FADER_SCRIPT: String = "res://src/tactical/tree_fader.gd"
 const DINO_SCENE: PackedScene = preload("res://scenes/dino/dino.tscn")
@@ -66,7 +66,7 @@ func _test_layout() -> void:
 func _test_triassic_data() -> void:
 	var flora: Resource = load(FLORA_PATH)
 	_check(flora != null, "the Triassic flora loads")
-	_check(flora.get("id") == &"triassic", "flora id matches its file name")
+	_check(flora.get("id") == &"triassic_forest", "flora id matches its file name")
 	var fading := 0
 	for group: Resource in flora.get("plants"):
 		_check(group.get("scene") != null, "every plant group has a scene")

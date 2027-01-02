@@ -1,0 +1,122 @@
+extends RefCounted
+## Generated world and strategic map tests (S-05). Run by tests/suite.gd, which owns the
+## counters. Classes are built through load(), as in encounter_suite.gd.
+
+const MAP_SCENE: String = "res://scenes/strategic/strategic_map.tscn"
+const TACTICAL_SCENE: String = "res://scenes/tactical/tactical.tscn"
+const WORLD_SCRIPT: String = "res://src/strategic/world_map.gd"
+const CONFIG_PATH: String = "res://data/world/triassic.tres"
+const SEEDS: Array[int] = [1, 42, 1977, 900001]
+
+var _suite: RefCounted
+
+
+func run(tree: SceneTree, suite: RefCounted) -> void:
+	_suite = suite
+	_test_reproducible()
+	for world_seed in SEEDS:
+		_test_world(world_seed)
+	_test_data()
+	await _test_travel_and_encounter(tree)
+	await _test_arena_matches(tree)
+
+
+func _check(condition: bool, description: String) -> void:
+	_suite.call("_check", condition, description)
+
+
+func _world(world_seed: int) -> RefCounted:
+	return (load(WORLD_SCRIPT) as GDScript).new(load(CONFIG_PATH), world_seed)
+
+
+func _print_of(world: RefCounted) -> Array:
+	var marks := []
+	for i in 40:
+		var at := Vector2(i * 4.7 - 90.0, i * -3.1 + 60.0)
+		marks.append(world.call("height_at", at))
+		marks.append((world.call("biome_at", at) as Resource).get("id"))
+	for site: RefCounted in world.get("sites"):
+		marks.append(site.get("at"))
+		marks.append(site.get("encounter_id"))
+	return marks
+
+
+func _test_reproducible() -> void:
+	var first := _print_of(_world(5))
+	_check(first == _print_of(_world(5)), "the same seed gives the same world")
+	_check(first != _print_of(_world(6)), "another seed gives another world")
+
+
+func _test_world(world_seed: int) -> void:
+	var world := _world(world_seed)
+	var config: Resource = load(CONFIG_PATH)
+	var sites: Array = world.get("sites")
+	_check(sites.size() == config.get("site_count"), "seed %d places every site" % world_seed)
+	var kinds := {}
+	var fair := true
+	for site: RefCounted in sites:
+		var at: Vector2 = site.get("at")
+		kinds[site.get("biome")] = true
+		fair = fair and world.call("biome_at", at) == site.get("biome")
+		fair = fair and at == world.call("clamp_to_valley", at)
+		fair = fair and world.call("height_at", at) > 0.0
+		fair = fair and at.length() >= config.get("safe_radius")
+	_check(kinds.size() == 3, "seed %d has fights in all three kinds of country" % world_seed)
+	_check(fair, "seed %d: sites are dry, reachable and in their own country" % world_seed)
+	_check(world.call("height_at", Vector2.ZERO) > 0.0, "seed %d starts on dry land" % world_seed)
+	var down := Vector3(0.0, -1.0, -0.4).normalized()
+	var ground: Vector3 = world.call("on_ground", Vector2(10.0, 12.0))
+	var hit: Vector2 = world.call("pick", ground - down * 40.0, down)
+	_check(hit.distance_to(Vector2(10.0, 12.0)) < 0.5, "a click lands where it points")
+	_check(world.call("pick", ground, Vector3.UP) == Vector2.INF, "a click on the sky is nothing")
+
+
+func _test_data() -> void:
+	var config: Resource = load(CONFIG_PATH)
+	for key: String in ["open_ground", "forest", "riverbank"]:
+		var biome: Resource = config.get(key)
+		var arena: StringName = biome.get("arena")
+		_check(ResourceLoader.exists("res://data/arenas/%s.tres" % arena), "%s has an arena" % key)
+		_check((biome.get("encounters") as Array).size() > 0, "%s has encounters" % key)
+		for id: StringName in biome.get("encounters"):
+			_check(ResourceLoader.exists("res://data/encounters/%s.tres" % id), "%s exists" % id)
+
+
+func _test_travel_and_encounter(tree: SceneTree) -> void:
+	GameState.start_new_life(load("res://data/species/raptor.tres") as SpeciesData)
+	_check(GameState.map_position == Vector2.ZERO, "a life begins at the centre")
+	GameState.world_seed = 42
+	var map := (load(MAP_SCENE) as PackedScene).instantiate()
+	tree.root.add_child(map)
+	var hour := GameState.hour
+	await tree.process_frame
+	_check(GameState.hour == hour, "time stands still while the party does")
+	map.call("travel_to", Vector2(3.0, 0.0))
+	map.call("_process", 0.1)
+	_check(GameState.map_position.x > 0.0 and GameState.hour > hour, "travel takes time")
+	map.call("travel_to", Vector2(5000.0, 0.0))
+	_check((map.get("_destination") as Vector2).x < 100.0, "nobody walks out of the valley")
+	var site: RefCounted = (map.get("world").get("sites") as Array)[2]
+	GameState.fled_encounter_index = 2
+	GameState.map_position = site.get("at")
+	map.call("_check_encounters")
+	_check(GameState.pending_encounter_index == -1, "a fled encounter waits")
+	GameState.map_position += Vector2(4.0, 0.0)
+	map.call("_check_encounters")
+	_check(GameState.fled_encounter_index == -1, "until the party has walked clear")
+	map.free()
+	GameState.start_new_life(null)
+
+
+## Each kind of country hands over its own arena, and the scene builds it.
+func _test_arena_matches(tree: SceneTree) -> void:
+	for arena: StringName in [&"triassic_plain", &"triassic_forest", &"triassic_riverbank"]:
+		GameState.begin_encounter(-1, &"dryosaur_herd", arena)
+		var scene := (load(TACTICAL_SCENE) as PackedScene).instantiate()
+		tree.root.add_child(scene)
+		await tree.physics_frame
+		_check((scene.get("_ground") as Resource).get("id") == arena, "fights in %s" % arena)
+		var wet := scene.has_node("Water")
+		_check(wet == (arena == &"triassic_riverbank"), "only the riverbank has a river")
+		scene.free()
+	GameState.start_new_life(null)

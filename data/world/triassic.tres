@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="WorldConfig" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/strategic/world_config.gd" id="1"]
+[ext_resource type="Resource" path="res://data/world/biomes/triassic_plain.tres" id="2"]
+[ext_resource type="Resource" path="res://data/world/biomes/triassic_forest.tres" id="3"]
+[ext_resource type="Resource" path="res://data/world/biomes/triassic_riverbank.tres" id="4"]
+
+[resource]
+script = ExtResource("1")
+id = &"triassic"
+open_ground = ExtResource("2")
+forest = ExtResource("3")
+riverbank = ExtResource("4")
