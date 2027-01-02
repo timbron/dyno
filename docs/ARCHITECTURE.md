@@ -8,6 +8,7 @@ This file is the contract between agents. Change it in the same commit as the co
 main_menu  ->  species_select  ->  globe  ->  strategic_map  <->  tactical
 (Control)       (Control)          (Node3D)     (Node3D)          (Node3D)
 
+tactical (wiped out) or strategic_map (old age)  ->  next_life  ->  strategic_map (offspring) or globe (leap)
 strategic_map  <->  globe (G, or wheel out past the furthest zoom)
 ```
 
@@ -20,7 +21,7 @@ must survive the change.
 | --- | --- | --- |
 | `EventBus` | Global signals | see below |
 | `InputSetup` | Registers input actions (`globe_view` = G) | `KEY_ACTIONS` |
-| `GameState` | Run state | `species`, `genome`, `generation`, `day`, `hour`, `period`, `world_seed`, `map_position`, `start_point`, `world_age`, `seen_age`, `flooded_home`, `choose_start()`, `wind_forward(years)`, `region_seed()`, `cleared_encounters`, `pending_encounter_index`, `pending_encounter_id`, `pending_arena`, `fled_encounter_index`, `last_encounter`, `begin_encounter()`, `record_encounter()`, `start_new_life()`, `party_size()`, `age_days()`, `advance_time()` |
+| `GameState` | Run state | `species`, `genome`, `generation`, `day`, `hour`, `period`, `world_seed`, `map_position`, `start_point`, `world_age`, `seen_age`, `flooded_home`, `choose_start()`, `wind_forward(years)`, `begin_next_life(species, years)`, `has_time_for(years)`, `has_reached_old_age()`, `region_seed()`, `cleared_encounters`, `pending_encounter_index`, `pending_encounter_id`, `pending_arena`, `fled_encounter_index`, `last_encounter`, `begin_encounter()`, `record_encounter()`, `start_new_life()`, `party_size()`, `age_days()`, `advance_time()` |
 | `TimeController` | Tactical pause | `is_paused`, `set_paused()` |
 | `SceneRouter` | Scene changes | `go_to()`, path constants |
 
@@ -44,6 +45,8 @@ must survive the change.
 | Class | File | Notes |
 | --- | --- | --- |
 | `SpeciesData` (Resource) | `src/dino/species_data.gd` | One `.tres` per species in `data/species/`. `playable`, `temperament`, `flee_health_fraction`, `bite_cooldown`, `meat`, `model`, `model_scale`; `load_all()`, `load_playable()` |
+| `LineageConfig` (Resource) | `src/progression/lineage_config.gd` | Years between two lives: `offspring_years`, `leap_years`. `data/progression/lineage.tres`; `load_default()` |
+| `SpeciesCard` (PanelContainer) | `src/ui/species_card.gd` | One species to choose: `setup(species, action)`, signal `chosen(species)` |
 | `Genome` (Resource) | `src/dino/genome.gd` | Heritable mutation ids, `inherit()` |
 | `Dino` (CharacterBody3D) | `src/dino/dino.gd` | Body only: `move_intent`, `wants_sprint`, `commands`, `faction`, `take_damage(amount, attacker)`, `bite(target)`, `can_reach(target)`, `bite_ready()`, `is_dead()`, `health_fraction()`, `body_radius()`, `set_tint(color)`, `stage_for()`; local signals `damaged(amount, attacker)`, `died`, `bit(target, damage, zone)`; group `Dino.GROUP` |
 | `DinoModel` (Node3D) | `src/dino/dino_model.gd` | Child of `Visual`, made by `Dino` when the species has a `model`. Plays its clips from velocity, bites, wounds and death: `current_clip()`, `set_tint(color)`, pure `gait()` |
@@ -120,7 +123,7 @@ The `EncounterDirector` ends the encounter exactly once:
 
 The tactical scene passes the `EncounterResult` to `GameState.record_encounter()` before
 it changes scene: at once on a retreat, after a few seconds on a win (back to the map) or
-a wipe (to the main menu). A won encounter joins `cleared_encounters`; a fled one stays on
+a wipe (to `next_life`, where the player goes on as offspring or leaps). A won encounter joins `cleared_encounters`; a fled one stays on
 the map and is held in `fled_encounter_index` so it cannot trigger again until the party
 has walked clear of its marker.
 

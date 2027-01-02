@@ -64,13 +64,18 @@ func _process(delta: float) -> void:
 		here = here.move_toward(_destination, world.speed_at(here) * delta)
 		GameState.map_position = here
 		GameState.advance_time(world.config.hours_per_second * delta)
+		if GameState.has_reached_old_age():
+			SceneRouter.go_to(SceneRouter.NEXT_LIFE)
+			set_process(false)
+			return
 		_draw_path()
 		_check_encounters()
 	_party.travel(world.on_ground(here), moving)
 	_camera.follow(_party.position)
 	_zoomed_out = _camera.zoom_distance() >= _camera.furthest - 0.01
-	_status.text = "%s  ·  Day %d  ·  %02d:00  ·  %s  ·  Click to travel  ·  G for globe" % [
-		_species().display_name, GameState.day, int(GameState.hour),
+	_status.text = "%s  ·  Day %d of %d  ·  %02d:00  ·  %s  ·  Click to travel  ·  G for globe" % [
+		_species().display_name, GameState.day, _species().lifespan_days,
+		int(GameState.hour),
 		world.biome_at(here).display_name,
 	]
 

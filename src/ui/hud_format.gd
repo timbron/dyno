@@ -80,3 +80,10 @@ static func order_labels(commands: Array[TacticalCommand], max_chips: int) -> Pa
 
 static func is_attack_label(text: String) -> bool:
 	return text.contains(ATTACK_WORD)
+
+
+## "20 years", "10 million years"
+static func years(count: float) -> String:
+	if count >= 1_000_000.0:
+		return "%s million years" % String.num(count / 1_000_000.0, 1).trim_suffix(".0")
+	return "%d years" % roundi(count)

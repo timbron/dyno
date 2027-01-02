@@ -6,6 +6,7 @@ const MAP_SCENE: String = "res://scenes/strategic/strategic_map.tscn"
 const GLOBE_SCENE: String = "res://scenes/strategic/globe.tscn"
 const GLOBE_SCRIPT: String = "res://src/strategic/globe_map.gd"
 const GLOBE_CONFIG: String = "res://data/world/globes/triassic.tres"
+const HUNTER: String = "res://data/species/raptor.tres"
 const TACTICAL_SCENE: String = "res://scenes/tactical/tactical.tscn"
 const WORLD_SCRIPT: String = "res://src/strategic/world_map.gd"
 const CONFIG_PATH: String = "res://data/world/triassic.tres"
@@ -27,6 +28,8 @@ func run(tree: SceneTree, suite: RefCounted) -> void:
 	await _test_periods(tree)
 	await _test_wind_forward(tree)
 	await _test_flooded_home(tree)
+	await _test_next_life(tree)
+	await _test_old_age(tree)
 
 
 func _check(condition: bool, description: String) -> void:
@@ -91,7 +94,7 @@ func _test_data() -> void:
 
 
 func _test_travel_and_encounter(tree: SceneTree) -> void:
-	GameState.start_new_life(load("res://data/species/raptor.tres") as SpeciesData)
+	GameState.start_new_life(load(HUNTER) as SpeciesData)
 	_check(GameState.map_position == Vector2.ZERO, "a life begins at the centre")
 	GameState.world_seed = 42
 	var map := (load(MAP_SCENE) as PackedScene).instantiate()
@@ -297,4 +300,69 @@ func _test_flooded_home(tree: SceneTree) -> void:
 	_check((view.get("_info") as Label).text.contains("old home"), "the player is told")
 	_check(GameState.flooded_home == Vector2.INF, "once")
 	view.free()
+	GameState.start_new_life(null)
+
+
+func _test_next_life(tree: SceneTree) -> void:
+	var hunter := load(HUNTER) as SpeciesData
+	GameState.start_new_life(hunter)
+	GameState.choose_start(Vector2(-48.0, 8.0), 220.0)
+	GameState.genome.add_mutation(&"test")
+	var region := GameState.region_seed()
+	GameState.map_position = Vector2(30.0, 10.0)
+	GameState.cleared_encounters.append(2)
+	GameState.advance_time(100.0)
+	var screen := await _next_life_screen(tree)
+	screen.call("choose_offspring")
+	screen.free()
+	_check(GameState.generation == 2 and GameState.species == hunter, "offspring: same species")
+	_check(GameState.region_seed() == region, "in the same country")
+	_check(GameState.age_days() == 0 and GameState.map_position == Vector2.ZERO, "a fresh life")
+	_check(GameState.cleared_encounters.is_empty(), "with new animals around")
+	_check(220.0 - GameState.world_age < 0.001, "only years have passed")
+	screen = await _next_life_screen(tree)
+	var giant := load("res://data/species/tyrannosaur.tres") as SpeciesData
+	screen.call("choose_leap", giant)
+	screen.free()
+	_check(GameState.generation == 3 and GameState.species == giant, "a leap: another species")
+	_check(absf(GameState.world_age - 210.0) < 0.001, "ten million years later")
+	_check(GameState.genome.has_mutation(&"test"), "the genome goes along")
+	GameState.world_age = 70.0
+	screen = await _next_life_screen(tree)
+	_check((screen.get("_leap_button") as Button).disabled, "no leap past the asteroid")
+	_check(not (screen.get("_offspring_button") as Button).disabled, "offspring still can")
+	screen.free()
+	GameState.start_new_life(null)
+	_check(GameState.generation == 1, "a new bloodline starts at generation 1")
+	_check(not GameState.genome.has_mutation(&"test"), "with its own genome")
+
+
+func _next_life_screen(tree: SceneTree) -> Node:
+	var screen := (load("res://scenes/ui/next_life.tscn") as PackedScene).instantiate()
+	tree.root.add_child(screen)
+	await tree.process_frame
+	return screen
+
+
+func _test_old_age(tree: SceneTree) -> void:
+	GameState.start_new_life(load(HUNTER) as SpeciesData)
+	var days := GameState.species.lifespan_days
+	# A life begins at 06:00, so this is 23:00 on the last day.
+	GameState.advance_time(24.0 * days - 7.0)
+	_check(not GameState.has_reached_old_age(), "the last day is still lived")
+	var map := (load(MAP_SCENE) as PackedScene).instantiate()
+	map.set_process(false)
+	tree.root.add_child(map)
+	map.set_process(false)
+	map.call("travel_to", Vector2(10.0, 0.0))
+	map.call("_process", 1.0)
+	_check(GameState.has_reached_old_age(), "the lifespan ends a life on the map")
+	_check(not map.is_processing(), "and the journey with it")
+	map.free()
+	var screen := await _next_life_screen(tree)
+	var title: String = screen.find_children("*", "Label", true, false)[0].get("text")
+	_check(title.contains("LONG LIFE"), "old age gets its own title")
+	screen.call("choose_offspring")
+	screen.free()
+	_check(not GameState.has_reached_old_age(), "the offspring is young")
 	GameState.start_new_life(null)

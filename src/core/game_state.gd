@@ -38,8 +38,11 @@ var fled_encounter_index: int = -1
 var last_encounter: EncounterResult
 
 
+## Founds a new bloodline.
 func start_new_life(chosen: SpeciesData) -> void:
 	species = chosen
+	genome = Genome.new()
+	generation = 1
 	period = &"triassic"
 	world_age = 220.0
 	seen_age = 220.0
@@ -56,6 +59,29 @@ func start_new_life(chosen: SpeciesData) -> void:
 	fled_encounter_index = -1
 	last_encounter = null
 	EventBus.life_started.emit()
+
+
+## The bloodline goes on after a death, [param years] later: as offspring of the same species, or
+## after an evolutionary leap as another one. Keeps the genome and the place on the globe.
+func begin_next_life(chosen: SpeciesData, years: float) -> void:
+	species = chosen
+	generation += 1
+	day = 1
+	hour = 6.0
+	map_position = Vector2.ZERO
+	cleared_encounters.clear()
+	pending_encounter_index = -1
+	pending_encounter_id = &""
+	pending_arena = &""
+	fled_encounter_index = -1
+	last_encounter = null
+	wind_forward(years)
+	EventBus.life_started.emit()
+
+
+## False when the asteroid falls before [param years] have passed.
+func has_time_for(years: float) -> bool:
+	return world_age - years / 1_000_000.0 >= LAST_AGE
 
 
 ## The globe calls this when the player picks where the life begins.
@@ -126,6 +152,11 @@ func party_size() -> int:
 
 func age_days() -> int:
 	return day - 1
+
+
+## True once the whole natural lifespan has been lived: the goal of every life, and its end.
+func has_reached_old_age() -> bool:
+	return species != null and age_days() >= species.lifespan_days
 
 
 func advance_time(hours: float) -> void:

@@ -65,6 +65,8 @@ func _ready() -> void:
 	_show_period_details()
 	if not _choosing:
 		_focus = GameState.start_point
+		if GameState.seen_age != GameState.world_age:
+			_button.text = "Begin your new life"
 		_drift_to(GameState.period, GameState.world_age)
 	_place_camera()
 
@@ -392,6 +394,7 @@ func _build_ui() -> void:
 	var bar := PanelContainer.new()
 	root.add_child(bar)
 	var line := HBoxContainer.new()
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	line.add_theme_constant_override(&"separation", 16)
 	bar.add_child(line)
 	_info = JungleTheme.label(
