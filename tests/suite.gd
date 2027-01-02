@@ -12,6 +12,7 @@ const SMOKE_FRAMES: int = 10
 const COMBAT_SUITE_PATH: String = "res://tests/combat_suite.gd"
 const ENCOUNTER_SUITE_PATH: String = "res://tests/encounter_suite.gd"
 const FLORA_SUITE_PATH: String = "res://tests/flora_suite.gd"
+const STRATEGIC_SUITE_PATH: String = "res://tests/strategic_suite.gd"
 const UI_SUITE_PATH: String = "res://tests/ui_suite.gd"
 const DINO_SCENE: PackedScene = preload("res://scenes/dino/dino.tscn")
 
@@ -36,6 +37,8 @@ func run(tree: SceneTree) -> void:
 	await encounters.call("run", tree, self)
 	var flora: RefCounted = (load(FLORA_SUITE_PATH) as GDScript).new()
 	await flora.call("run", tree, self)
+	var strategic: RefCounted = (load(STRATEGIC_SUITE_PATH) as GDScript).new()
+	await strategic.call("run", tree, self)
 	var ui: RefCounted = (load(UI_SUITE_PATH) as GDScript).new()
 	await ui.call("run", tree, self)
 	await _test_scenes_smoke(tree)

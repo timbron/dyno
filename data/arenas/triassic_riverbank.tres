@@ -9,7 +9,7 @@
 [sub_resource type="Resource" id="conifer"]
 script = ExtResource("2")
 scene = ExtResource("3")
-clumps = 85
+clumps = 34
 spacing = 5.0
 clearing = 6.0
 scale_min = 0.62
@@ -23,7 +23,7 @@ trunk_radius = 0.65
 [sub_resource type="Resource" id="shrub"]
 script = ExtResource("2")
 scene = ExtResource("5")
-clumps = 26
+clumps = 18
 clump_min = 3
 clump_max = 7
 clump_radius = 4.0
@@ -35,16 +35,19 @@ scale_max = 1.25
 [sub_resource type="Resource" id="horsetail"]
 script = ExtResource("2")
 scene = ExtResource("4")
-clumps = 5
+clumps = 22
 clump_min = 4
 clump_max = 8
-clump_radius = 6.0
+clump_radius = 4.0
 spacing = 2.0
 clearing = 6.0
+on_banks = true
 scale_min = 0.7
 scale_max = 1.1
 
 [resource]
 script = ExtResource("1")
-id = &"triassic"
+id = &"triassic_riverbank"
+ground_color = Color(0.27, 0.23, 0.14, 1)
+water_width = 12.0
 plants = Array[ExtResource("2")]([SubResource("conifer"), SubResource("shrub"), SubResource("horsetail")])

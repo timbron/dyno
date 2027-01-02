@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="BiomeData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://src/strategic/biome_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/strategic/map_plant.gd" id="2"]
+[ext_resource type="PackedScene" path="res://assets/vegetation/triassic/tri_conifer.tscn" id="conifer"]
+[ext_resource type="PackedScene" path="res://assets/vegetation/triassic/tri_horsetail.tscn" id="horsetail"]
+[ext_resource type="PackedScene" path="res://assets/vegetation/triassic/tri_shrub.tscn" id="shrub"]
+
+[sub_resource type="Resource" id="conifer_map"]
+script = ExtResource("2")
+scene = ExtResource("conifer")
+density = 0.24
+scale_min = 0.07
+scale_max = 0.115
+
+[sub_resource type="Resource" id="shrub_map"]
+script = ExtResource("2")
+scene = ExtResource("shrub")
+density = 0.08
+scale_min = 0.25
+scale_max = 0.4
+
+[resource]
+script = ExtResource("1")
+id = &"triassic_forest"
+display_name = "Conifer forest"
+ground_color = Color(0.155, 0.15, 0.08, 1)
+travel_factor = 0.7
+arena = &"triassic_forest"
+encounters = Array[StringName]([&"allosaur_rival", &"dryosaur_herd"])
+plants = Array[ExtResource("2")]([SubResource("conifer_map"), SubResource("shrub_map")])

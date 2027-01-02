@@ -13,6 +13,8 @@ extends Resource
 @export var spacing: float = 1.0
 ## Metres kept free around the squad and every wild animal's starting place.
 @export var clearing: float = 5.0
+## Grows only along the water of the arena.
+@export var on_banks: bool = false
 @export var scale_min: float = 0.8
 @export var scale_max: float = 1.1
 
@@ -28,13 +30,21 @@ extends Resource
 
 ## Places every plant of this kind inside a square reaching [param half] metres from the
 ## centre. The same [param rng] state gives the same arena. A plant that finds no room is
-## left out, so the result can be shorter than asked.
+## left out, so the result can be shorter than asked. [param water_x] and [param water_width]
+## describe a river running north to south that nothing grows in.
 func layout(
-	rng: RandomNumberGenerator, half: float, clearings: Array[Vector3]
+	rng: RandomNumberGenerator,
+	half: float,
+	clearings: Array[Vector3],
+	water_x: float = 0.0,
+	water_width: float = 0.0
 ) -> Array[Transform3D]:
 	var placed: Array[Transform3D] = []
 	for i in clumps:
 		var middle := Vector3(rng.randf_range(-half, half), 0.0, rng.randf_range(-half, half))
+		if on_banks:
+			var side := -1.0 if middle.x < 0.0 else 1.0
+			middle.x = water_x + side * (water_width * 0.5 + absf(middle.x) / half * clump_radius)
 		for j in rng.randi_range(clump_min, maxi(clump_min, clump_max)):
 			# Every number is drawn before the spot is judged, so moving one clearing does
 			# not reshuffle the rest of the arena.
@@ -43,6 +53,8 @@ func layout(
 			var turn := Basis(Vector3.UP, rng.randf() * TAU)
 			var size := rng.randf_range(scale_min, scale_max)
 			if absf(spot.x) > half or absf(spot.z) > half or not _has_room(spot, clearings, placed):
+				continue
+			if absf(spot.x - water_x) < water_width * 0.5:
 				continue
 			placed.append(Transform3D(turn.scaled(Vector3.ONE * size), spot))
 	return placed

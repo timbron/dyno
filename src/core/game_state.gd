@@ -9,12 +9,18 @@ var genome: Genome = Genome.new()
 var generation: int = 1
 var day: int = 1
 var hour: float = 6.0
-var map_position: Vector2 = Vector2(360.0, 520.0)
+## The data/world/<id>.tres this life plays in and the seed its world grows from.
+var period: StringName = &"triassic"
+var world_seed: int = 1977
+## Place on the strategic map in map units; a life begins at the centre.
+var map_position: Vector2 = Vector2.ZERO
 var cleared_encounters: Array[int] = []
 ## Hand-off from the map to the tactical scene: which map marker was walked into and
 ## which data/encounters/<id>.tres to set up. Index -1 means none.
 var pending_encounter_index: int = -1
 var pending_encounter_id: StringName = &""
+## The data/arenas/<id>.tres to fight it in, from the country it stands in.
+var pending_arena: StringName = &""
 ## Marker the party retreated from; the map leaves it alone until the party has moved off.
 var fled_encounter_index: int = -1
 ## Result of the most recent encounter, null before the first.
@@ -25,18 +31,24 @@ func start_new_life(chosen: SpeciesData) -> void:
 	species = chosen
 	day = 1
 	hour = 6.0
+	world_seed = randi()
+	map_position = Vector2.ZERO
 	cleared_encounters.clear()
 	pending_encounter_index = -1
 	pending_encounter_id = &""
+	pending_arena = &""
 	fled_encounter_index = -1
 	last_encounter = null
 	EventBus.life_started.emit()
 
 
 ## The map calls this as the party walks into a marker, before going to the tactical scene.
-func begin_encounter(index: int, encounter_id: StringName) -> void:
+func begin_encounter(
+	index: int, encounter_id: StringName, arena: StringName = &""
+) -> void:
 	pending_encounter_index = index
 	pending_encounter_id = encounter_id
+	pending_arena = arena
 	EventBus.encounter_started.emit(index)
 
 

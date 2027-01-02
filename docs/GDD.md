@@ -10,7 +10,7 @@ top-down map, tactics in third person with pause-and-plan orders.
 | Topic | Decision |
 | --- | --- |
 | Engine | Godot 4.4+, GDScript |
-| Strategic layer | Top-down map, Battle Brothers style: click to travel, time passes while moving |
+| Strategic layer | Angled 3D map, Battle Brothers style: click to travel, time passes while moving. A new world is generated each run |
 | Tactical layer | Third-person 3D, real time with pause; orders queue while paused |
 | Player unit | Chosen at the start of a run: a pack species or a solo hunter |
 | Goal | Reach old age; then the lineage continues with inherited DNA |
@@ -65,6 +65,5 @@ Pack species share food; solo species keep it all but have no one to cover a wou
 
 1. Is the player always a carnivore, or are herbivore lineages playable at launch?
 2. Permadeath for the lineage (no heir means game over), or always a fallback hatchling?
-3. One hand-made map, or a generated world per run?
-4. Art direction: stylised low-poly or realistic?
-5. Platforms beyond Windows?
+3. Art direction: stylised low-poly or realistic?
+4. Platforms beyond Windows?

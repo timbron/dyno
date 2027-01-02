@@ -6,7 +6,7 @@ This file is the contract between agents. Change it in the same commit as the co
 
 ```
 main_menu  ->  species_select  ->  strategic_map  <->  tactical
-(Control)       (Control)           (Node2D)          (Node3D)
+(Control)       (Control)           (Node3D)          (Node3D)
 ```
 
 `SceneRouter.go_to(path)` is the only way to change scene. `GameState` carries everything that
@@ -18,7 +18,7 @@ must survive the change.
 | --- | --- | --- |
 | `EventBus` | Global signals | see below |
 | `InputSetup` | Registers input actions | `KEY_ACTIONS` |
-| `GameState` | Run state | `species`, `genome`, `generation`, `day`, `hour`, `map_position`, `cleared_encounters`, `pending_encounter_index`, `pending_encounter_id`, `fled_encounter_index`, `last_encounter`, `begin_encounter()`, `record_encounter()`, `start_new_life()`, `party_size()`, `age_days()`, `advance_time()` |
+| `GameState` | Run state | `species`, `genome`, `generation`, `day`, `hour`, `period`, `world_seed`, `map_position`, `cleared_encounters`, `pending_encounter_index`, `pending_encounter_id`, `pending_arena`, `fled_encounter_index`, `last_encounter`, `begin_encounter()`, `record_encounter()`, `start_new_life()`, `party_size()`, `age_days()`, `advance_time()` |
 | `TimeController` | Tactical pause | `is_paused`, `set_paused()` |
 | `SceneRouter` | Scene changes | `go_to()`, path constants |
 
@@ -54,8 +54,15 @@ must survive the change.
 | `OrderPathPreview` (MeshInstance3D) | `src/tactical/order_path_preview.gd` | Ground ribbon and markers for the selected dino's queue; runs while paused |
 | `EncounterData` (Resource) | `src/tactical/encounter_data.gd` | One `.tres` per encounter in `data/encounters/`, named after its `id`. `arena_radius`, `groups`; `load_by_id()`, `load_all()`, `body_count()` |
 | `EncounterGroup` (Resource) | `src/tactical/encounter_group.gd` | Sub-resource of an encounter: `species`, `count` (0 = pack size), `distance`, `bearing_degrees`, `spread`; `body_count()`, `centre()`, `positions()` |
-| `ArenaFlora` (Resource) | `src/tactical/arena_flora.gd` | Plants of a tactical arena. One `.tres` per period in `data/arenas/`, named after its `id`. `plants`; `load_by_id()` |
-| `PlantGroup` (Resource) | `src/tactical/plant_group.gd` | Sub-resource of a flora: `scene`, clump, spacing and scale ranges, `clearing`, fade sizes; `layout(rng, half, clearings)` |
+| `WorldConfig` (Resource) | `src/strategic/world_config.gd` | Recipe for a generated world: size, river, hills, three `BiomeData`, encounter sites. One `.tres` per period in `data/world/`; `load_by_id()` |
+| `BiomeData` (Resource) | `src/strategic/biome_data.gd` | A kind of country: colour, `travel_factor`, `arena`, `encounters`, `plants`. In `data/world/biomes/` |
+| `MapPlant` (Resource) | `src/strategic/map_plant.gd` | Sub-resource of a biome: `scene`, `density`, miniature scale |
+| `WorldMap` (RefCounted) | `src/strategic/world_map.gd` | Pure generated world from a config and seed: `height_at()`, `biome_at()`, `river_distance()`, `sites`, `speed_at()`, `clamp_to_valley()`, `pick()` |
+| `WorldView` (Node3D) | `src/strategic/world_view.gd` | Draws a `WorldMap`: `build(world)` |
+| `MapToken` (Node3D) | `src/strategic/map_token.gd` | An animal on the map: `setup(species, color, title)`, `travel(at, moving)` |
+| `StrategicCamera` (Camera3D) | `src/strategic/strategic_camera.gd` | `follow()`, `zoom_to()`, `recentre()`, `pitch_for()` |
+| `ArenaFlora` (Resource) | `src/tactical/arena_flora.gd` | Ground colour, river and plants of a tactical arena. One `.tres` per kind of country in `data/arenas/`, named after its `id`. `plants`; `load_by_id()` |
+| `PlantGroup` (Resource) | `src/tactical/plant_group.gd` | Sub-resource of a flora: `scene`, clump, spacing and scale ranges, `clearing`, fade sizes; `on_banks`; `layout(rng, half, clearings, water_x, water_width)` |
 | `TreeFader` (Node) | `src/tactical/tree_fader.gd` | Dissolves trees that hide a living dino: `add_tree(root, group)`, `tree_count()`, `fade_of(root)`, pure `hides()`; runs while paused |
 | `EncounterResult` | `src/tactical/encounter_result.gd` | `outcome` (`ONGOING`, `WON`, `FLED`, `DIED`), `survivors`, `wounds`, `lost`, `kills`, `escaped`, `meat`; pure `decide()` |
 | `EncounterDirector` (Node) | `src/tactical/encounter_director.gd` | Referee: `squad`, `wild`, `leader`, `arena_radius`, `finish(outcome)`, `is_finished()`, `outside_arena()`; signal `finished(result)` |
@@ -92,7 +99,7 @@ target each other; the player's squad is `Dino.FACTION_PLAYER`, everything else 
 
 ## Encounters
 
-Hand-off: the map calls `GameState.begin_encounter(index, id)` and goes to the tactical
+Hand-off: the map calls `GameState.begin_encounter(index, id, arena)` and goes to the tactical
 scene, which loads `data/encounters/<id>.tres` (falling back to `dryosaur_herd`). The squad
 spawns at the arena centre facing -Z; each `EncounterGroup` is placed by distance and
 bearing from there, every body gets a `WildBrain` and faction `Dino.FACTION_WILD`.
@@ -111,10 +118,22 @@ a wipe (to the main menu). A won encounter joins `cleared_encounters`; a fled on
 the map and is held in `fled_encounter_index` so it cannot trigger again until the party
 has walked clear of its marker.
 
+## Strategic world
+
+`start_new_life()` draws a `world_seed`. `strategic_map.gd` builds a `WorldMap` from
+`data/world/<period>.tres` and that seed each time it opens, so the same life always returns to the
+same world and only the seed needs saving. `cleared_encounters` holds indices into `WorldMap.sites`.
+Map positions are `Vector2` map units, x east and y south, with the start at the centre.
+
+The valley is closed by a ridge the party cannot cross; the river can be waded. Sites take plain,
+forest and riverbank in turn, so every world has fights in each.
+
 ## Arena plants
 
 The tactical scene plants the `ArenaFlora` in `data/arenas/` from a fixed seed, so an arena is the
-same every time. It always uses `triassic` until the map hands over a period (S-08). Conifer trunks
+same every time. The map chooses it: `GameState.pending_arena` is the `arena` of the biome the
+encounter stands in, falling back to `triassic_forest`. A river is shallow and only looks: animals
+wade it at full speed. Conifer trunks
 block movement and the camera arm; shrubs and horsetails are walk-through.
 
 `TreeFader` checks the line from the camera to every living dino on screen within
@@ -178,8 +197,7 @@ stop. The strategic map does not use tactical pause: time there passes only whil
 
 ## Known gaps in the scaffold
 
-- Strategic regions, encounter markers and which encounter each marker starts are
-  hard-coded constants in the map (to be moved to data, S-05).
+- Strategic animals stand still until S-03, and a cleared map stays empty.
 - Ground is the y = 0 plane; click orders intersect that plane, not terrain.
 - No save/load or audio. Plants are real art, the ground is greybox, and every
   species uses the Coelophysis model as a stand-in until it has its own. Sides are told apart by a ground ring (bone: squad, amber: prey, clay: hunter).

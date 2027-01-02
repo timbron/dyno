@@ -9,8 +9,7 @@ const FALLBACK_SPECIES_PATH: String = "res://data/species/raptor.tres"
 const FALLBACK_ENCOUNTER: StringName = &"dryosaur_herd"
 ## Ground beyond the arena edge, so an animal that crosses it does not fall off the world.
 const GROUND_MARGIN: float = 14.0
-## Until the map hands over a period (S-08), every arena grows Triassic plants.
-const FALLBACK_FLORA: StringName = &"triassic"
+const FALLBACK_FLORA: StringName = &"triassic_forest"
 const FLORA_SEED: int = 1977
 const EDGE_POSTS: int = 60
 ## Seconds the field stays up after a win or a wipe before the scene changes.
@@ -20,6 +19,7 @@ const PREY_TINT: Color = Palette.AMBER
 const HUNTER_TINT: Color = Palette.CLAY
 
 var _encounter: EncounterData
+var _ground: ArenaFlora
 
 @onready var _camera: ThirdPersonCamera = $CameraRig
 @onready var _squad: SquadController = $Squad
@@ -32,6 +32,9 @@ func _ready() -> void:
 	_encounter = EncounterData.load_by_id(GameState.pending_encounter_id)
 	if _encounter == null:
 		_encounter = EncounterData.load_by_id(FALLBACK_ENCOUNTER)
+	_ground = ArenaFlora.load_by_id(GameState.pending_arena)
+	if _ground == null:
+		_ground = ArenaFlora.load_by_id(FALLBACK_FLORA)
 	_build_environment()
 	_build_ground()
 	_plant_flora()
@@ -130,24 +133,40 @@ func _build_ground() -> void:
 	shape.size = size
 	var mesh := BoxMesh.new()
 	mesh.size = size
-	_add_static_body(Vector3(0.0, -0.5, 0.0), shape, mesh, Color(0.23, 0.29, 0.2))
+	_add_static_body(Vector3(0.0, -0.5, 0.0), shape, mesh, _ground.ground_color)
+	if _ground.water_width > 0.0:
+		_build_water(side)
 
 
-## Plants the period's flora: the same arena every time. Trees go to the fader, which
+## A shallow river to the squad's right. It is only looks: animals wade through it.
+func _build_water(length: float) -> void:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(_ground.water_width, length)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.13, 0.21, 0.20)
+	material.roughness = 0.15
+	var water := MeshInstance3D.new()
+	water.name = "Water"
+	water.mesh = plane
+	water.material_override = material
+	water.position = Vector3(_ground.water_offset, 0.02, 0.0)
+	add_child(water)
+
+
+## Plants the arena: the same every time. Trees go to the fader, which
 ## dissolves the ones that hide a dinosaur.
 func _plant_flora() -> void:
-	var flora := ArenaFlora.load_by_id(FALLBACK_FLORA)
-	if flora == null:
-		push_error("No arena flora '%s'" % FALLBACK_FLORA)
-		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = FLORA_SEED
 	var half := _encounter.arena_radius + GROUND_MARGIN - 4.0
 	var clearings: Array[Vector3] = [Vector3.ZERO]
 	for group in _encounter.groups:
 		clearings.append_array(group.positions())
-	for group in flora.plants:
-		for place in group.layout(rng, half, clearings):
+	for group in _ground.plants:
+		var places := group.layout(
+			rng, half, clearings, _ground.water_offset, _ground.water_width
+		)
+		for place in places:
 			var plant := group.scene.instantiate() as Node3D
 			plant.transform = place
 			_flora.add_child(plant)

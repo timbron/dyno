@@ -47,7 +47,6 @@ OPEN from T-02 and T-03:
 - Neither has been played by hand: check clicking an enemy, the path preview, the arena
   edge posts, the result banner and the three encounters for balance.
 - Nothing consumes `GameState.last_encounter` yet (S-01 feeding, S-02 wounds and losses).
-- Map markers and their encounter ids are constants in `strategic_map.gd` (S-05).
 
 OPEN from U-01:
 
@@ -95,9 +94,9 @@ OPEN from QA-02:
 
 | Id | Task | Owner |
 | --- | --- | --- |
-| S-05 | World generation: regions, biomes, water, nesting sites, rival territories | 01 |
+| S-05 | World generation: regions, biomes, water, nesting sites, rival territories (partly done 2027-01-02: seeded 3D world, three biomes, river, encounter sites; nesting and territories open) | 01 |
 | S-06 | Text events with choices and outcomes (data-driven) | 01 |
-| S-07 | Tactical arena built from the map biome (partly done 2027-01-02: Triassic plants and tree fade; choosing by biome and period needs S-08) | 03 |
+| S-07 | Tactical arena built from the map biome (done for the Triassic 2027-01-02: plants, tree fade, arena chosen by biome) | 03 |
 | C-01 | Save and load of `GameState` and world | orchestrator |
 
 ## M4 Lineage
