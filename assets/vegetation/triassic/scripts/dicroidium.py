@@ -294,10 +294,17 @@ def collider():
     return b.object("Trunk-convcolonly", [])
 
 
+def bare(n=1024):
+    """The same sprays after leaf fall, for the dark polar winter. Same layout as the leafy texture."""
+    from treekit import atlas, no_leaves, spray, bough
+    atlas("dicroidium_bare", [spray(i, no_leaves, shoots=11) for i in (46, 47, 48)], bough(49, no_leaves), n=n)
+
+
 if __name__ == "__main__":
     reset()
     ba, bn = bark()
     fa, fn = foliage()
+    bare()
     reset()
     mats = [pbr_material("DicroidiumBark", ba, bn, rough=0.9),
             pbr_material("DicroidiumFoliage", fa, fn, cutout=True, rough=0.72)]
