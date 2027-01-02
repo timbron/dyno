@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://qr1140kps2nv"
+path="res://.godot/imported/160.png-b9df1404db5c17ef7e328492bcbbcabd.image"
+
+[deps]
+
+source_file="res://assets/world/coast/160.png"
+dest_files=["res://.godot/imported/160.png-b9df1404db5c17ef7e328492bcbbcabd.image"]
+
+[params]
+

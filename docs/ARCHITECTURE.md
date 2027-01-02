@@ -5,8 +5,10 @@ This file is the contract between agents. Change it in the same commit as the co
 ## Scene flow
 
 ```
-main_menu  ->  species_select  ->  strategic_map  <->  tactical
-(Control)       (Control)           (Node3D)          (Node3D)
+main_menu  ->  species_select  ->  globe  ->  strategic_map  <->  tactical
+(Control)       (Control)          (Node3D)     (Node3D)          (Node3D)
+
+strategic_map  <->  globe (G, or wheel out past the furthest zoom)
 ```
 
 `SceneRouter.go_to(path)` is the only way to change scene. `GameState` carries everything that
@@ -17,8 +19,8 @@ must survive the change.
 | Name | Role | Public API |
 | --- | --- | --- |
 | `EventBus` | Global signals | see below |
-| `InputSetup` | Registers input actions | `KEY_ACTIONS` |
-| `GameState` | Run state | `species`, `genome`, `generation`, `day`, `hour`, `period`, `world_seed`, `map_position`, `cleared_encounters`, `pending_encounter_index`, `pending_encounter_id`, `pending_arena`, `fled_encounter_index`, `last_encounter`, `begin_encounter()`, `record_encounter()`, `start_new_life()`, `party_size()`, `age_days()`, `advance_time()` |
+| `InputSetup` | Registers input actions (`globe_view` = G) | `KEY_ACTIONS` |
+| `GameState` | Run state | `species`, `genome`, `generation`, `day`, `hour`, `period`, `world_seed`, `map_position`, `start_point`, `world_age`, `seen_age`, `flooded_home`, `choose_start()`, `wind_forward(years)`, `region_seed()`, `cleared_encounters`, `pending_encounter_index`, `pending_encounter_id`, `pending_arena`, `fled_encounter_index`, `last_encounter`, `begin_encounter()`, `record_encounter()`, `start_new_life()`, `party_size()`, `age_days()`, `advance_time()` |
 | `TimeController` | Tactical pause | `is_paused`, `set_paused()` |
 | `SceneRouter` | Scene changes | `go_to()`, path constants |
 
@@ -55,6 +57,10 @@ must survive the change.
 | `EncounterData` (Resource) | `src/tactical/encounter_data.gd` | One `.tres` per encounter in `data/encounters/`, named after its `id`. `arena_radius`, `groups`; `load_by_id()`, `load_all()`, `body_count()` |
 | `EncounterGroup` (Resource) | `src/tactical/encounter_group.gd` | Sub-resource of an encounter: `species`, `count` (0 = pack size), `distance`, `bearing_degrees`, `spread`; `body_count()`, `centre()`, `positions()` |
 | `WorldConfig` (Resource) | `src/strategic/world_config.gd` | Recipe for a generated world: size, river, hills, three `BiomeData`, encounter sites. One `.tres` per period in `data/world/`; `load_by_id()` |
+| `GlobeConfig` (Resource) | `src/strategic/globe_config.gd` | The whole Earth of a period: age, `GlobeBiome` belts, `GlobeLabel` names. One `.tres` per period in `data/world/globes/`; `PERIODS`, `period_at(age)`, `load_by_id()`, `FRAMES`, `frames_around(age)`, `coast_at(age)` (frames in `assets/world/coast/`). A period with no `WorldConfig` borrows the Triassic one |
+| `GlobeBiome` (Resource) | `src/strategic/globe_biome.gd` | A climate belt: colour, latitude range, `coastal`, `east_of`, `playable` |
+| `GlobeLabel` (Resource) | `src/strategic/globe_label.gd` | A name written on the globe |
+| `GlobeMap` (RefCounted) | `src/strategic/globe_map.gd` | Pure globe data: `is_land()`, `biome_at()`, `climate_at()`, `belt_at()`, `nearest_land()`, `kilometres()`, `tint_image()`, `direction()`, `place_of()`, `pick()`. Places are (longitude, latitude) |
 | `BiomeData` (Resource) | `src/strategic/biome_data.gd` | A kind of country: colour, `travel_factor`, `arena`, `encounters`, `plants`. In `data/world/biomes/` |
 | `MapPlant` (Resource) | `src/strategic/map_plant.gd` | Sub-resource of a biome: `scene`, `density`, miniature scale |
 | `WorldMap` (RefCounted) | `src/strategic/world_map.gd` | Pure generated world from a config and seed: `height_at()`, `biome_at()`, `river_distance()`, `sites`, `speed_at()`, `clamp_to_valley()`, `pick()` |

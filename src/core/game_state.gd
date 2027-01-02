@@ -3,6 +3,8 @@ extends Node
 ## One "life" = one generation of the lineage. Save/load will serialise this node.
 
 const HOURS_PER_DAY: float = 24.0
+## The asteroid, million years ago: time does not run past it.
+const LAST_AGE: float = 66.0
 
 var species: SpeciesData
 var genome: Genome = Genome.new()
@@ -11,9 +13,18 @@ var day: int = 1
 var hour: float = 6.0
 ## The data/world/<id>.tres this life plays in and the seed its world grows from.
 var period: StringName = &"triassic"
+## Million years ago it is now, and when the player last looked at the globe. The globe plays
+## the time between the two.
+var world_age: float = 220.0
+var seen_age: float = 220.0
 var world_seed: int = 1977
 ## Place on the strategic map in map units; a life begins at the centre.
 var map_position: Vector2 = Vector2.ZERO
+## Where on the globe this life began, as (longitude, latitude); Vector2.INF until chosen.
+var start_point: Vector2 = Vector2.INF
+## The old home after the sea took it, until the globe has told the player; otherwise
+## Vector2.INF.
+var flooded_home: Vector2 = Vector2.INF
 var cleared_encounters: Array[int] = []
 ## Hand-off from the map to the tactical scene: which map marker was walked into and
 ## which data/encounters/<id>.tres to set up. Index -1 means none.
@@ -29,10 +40,15 @@ var last_encounter: EncounterResult
 
 func start_new_life(chosen: SpeciesData) -> void:
 	species = chosen
+	period = &"triassic"
+	world_age = 220.0
+	seen_age = 220.0
 	day = 1
 	hour = 6.0
 	world_seed = randi()
 	map_position = Vector2.ZERO
+	start_point = Vector2.INF
+	flooded_home = Vector2.INF
 	cleared_encounters.clear()
 	pending_encounter_index = -1
 	pending_encounter_id = &""
@@ -40,6 +56,42 @@ func start_new_life(chosen: SpeciesData) -> void:
 	fled_encounter_index = -1
 	last_encounter = null
 	EventBus.life_started.emit()
+
+
+## The globe calls this when the player picks where the life begins.
+func choose_start(place: Vector2, million_years: float) -> void:
+	start_point = place
+	world_age = million_years
+	seen_age = million_years
+	period = GlobeConfig.period_at(world_age)
+	map_position = Vector2.ZERO
+
+
+## Time passing between two lives. The coasts move by exactly this much: a few years for an
+## offspring cannot be seen, an evolutionary leap of millions can. May begin the next period.
+## A home that is now under the sea moves to the nearest coast.
+func wind_forward(years: float) -> void:
+	var old_region := region_seed()
+	world_age = maxf(world_age - years / 1_000_000.0, LAST_AGE)
+	period = GlobeConfig.period_at(world_age)
+	if start_point != Vector2.INF:
+		var globe := GlobeMap.new(GlobeConfig.load_by_id(period), world_seed, world_age)
+		var home := globe.nearest_land(start_point)
+		if home != start_point:
+			flooded_home = start_point
+			start_point = home
+	if region_seed() != old_region:
+		# Other country: nothing remembered about the old map holds there.
+		map_position = Vector2.ZERO
+		cleared_encounters.clear()
+		fled_encounter_index = -1
+
+
+## The seed of the regional map: each part of the globe grows its own country.
+func region_seed() -> int:
+	if start_point == Vector2.INF:
+		return world_seed
+	return hash([world_seed, period, floori(start_point.x / 6.0), floori(start_point.y / 6.0)])
 
 
 ## The map calls this as the party walks into a marker, before going to the tactical scene.

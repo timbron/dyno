@@ -3,6 +3,9 @@ extends RefCounted
 ## counters. Classes are built through load(), as in encounter_suite.gd.
 
 const MAP_SCENE: String = "res://scenes/strategic/strategic_map.tscn"
+const GLOBE_SCENE: String = "res://scenes/strategic/globe.tscn"
+const GLOBE_SCRIPT: String = "res://src/strategic/globe_map.gd"
+const GLOBE_CONFIG: String = "res://data/world/globes/triassic.tres"
 const TACTICAL_SCENE: String = "res://scenes/tactical/tactical.tscn"
 const WORLD_SCRIPT: String = "res://src/strategic/world_map.gd"
 const CONFIG_PATH: String = "res://data/world/triassic.tres"
@@ -19,6 +22,11 @@ func run(tree: SceneTree, suite: RefCounted) -> void:
 	_test_data()
 	await _test_travel_and_encounter(tree)
 	await _test_arena_matches(tree)
+	_test_globe()
+	await _test_choosing_a_start(tree)
+	await _test_periods(tree)
+	await _test_wind_forward(tree)
+	await _test_flooded_home(tree)
 
 
 func _check(condition: bool, description: String) -> void:
@@ -119,4 +127,174 @@ func _test_arena_matches(tree: SceneTree) -> void:
 		var wet := scene.has_node("Water")
 		_check(wet == (arena == &"triassic_riverbank"), "only the riverbank has a river")
 		scene.free()
+	GameState.start_new_life(null)
+
+
+func _test_globe() -> void:
+	var script: GDScript = load(GLOBE_SCRIPT)
+	var config: Resource = load(GLOBE_CONFIG)
+	var globe: RefCounted = script.new(config, 42)
+	var arizona := Vector2(-48.0, 8.0)
+	_check(globe.call("is_land", arizona), "Pangaea covers the dry river country")
+	_check(not globe.call("is_land", Vector2(-160.0, 0.0)), "Panthalassa is sea")
+	_check(not globe.call("is_land", Vector2(60.0, 0.0)), "the Tethys is sea")
+	_check(globe.call("biome_at", Vector2(-160.0, 0.0)) == null, "the sea has no belt")
+	var dry: Resource = globe.call("biome_at", arizona)
+	_check(dry.get("id") == &"triassic_river" and dry.get("playable"), "a life can start there")
+	_check(
+		(globe.call("climate_at", Vector2(0.0, 80.0)) as Resource).get("id") == &"triassic_arctic",
+		"the far north is arctic forest"
+	)
+	_check(
+		(globe.call("climate_at", Vector2(0.0, -80.0)) as Resource).get("id") == &"triassic_polar",
+		"the far south is polar forest"
+	)
+	for place: Vector2 in [Vector2.ZERO, Vector2(-120.0, 45.0), Vector2(150.0, -60.0)]:
+		var back: Vector2 = script.call("place_of", script.call("direction", place))
+		_check(back.distance_to(place) < 0.01, "a place survives the trip to the sphere")
+	var from: Vector3 = (script.call("direction", arizona) as Vector3) * 30.0
+	var hit: Vector2 = script.call("pick", from, -from.normalized(), 10.0)
+	_check(hit.distance_to(arizona) < 0.01, "a click lands on the place under it")
+	var miss: Vector2 = script.call("pick", from, from.normalized(), 10.0)
+	_check(miss == Vector2.INF, "a click on the sky picks nothing")
+
+
+func _test_choosing_a_start(tree: SceneTree) -> void:
+	GameState.start_new_life(null)
+	GameState.world_seed = 42
+	_check(GameState.region_seed() == 42, "no start chosen yet")
+	var view := (load(GLOBE_SCENE) as PackedScene).instantiate()
+	tree.root.add_child(view)
+	await tree.process_frame
+	view.call("select", Vector2(-160.0, 0.0))
+	_check(not view.call("can_start"), "nobody starts at sea")
+	view.call("select", Vector2(0.0, 80.0))
+	_check(not view.call("can_start"), "nor where there is no regional map")
+	view.call("select", Vector2(-48.0, 8.0))
+	_check(view.call("can_start"), "dry river country can be chosen")
+	view.free()
+	GameState.choose_start(Vector2(-48.0, 8.0), 220.0)
+	var first := GameState.region_seed()
+	GameState.choose_start(Vector2(-20.0, 2.0), 220.0)
+	_check(GameState.region_seed() != first, "another region is other country")
+	GameState.start_new_life(null)
+	_check(GameState.start_point == Vector2.INF, "a new life chooses again")
+
+
+func _test_periods(tree: SceneTree) -> void:
+	var script: GDScript = load("res://src/strategic/globe_config.gd")
+	_check(script.call("frames_around", 190.0) == Vector2i(195, 185), "190 Ma is between frames")
+	_check(script.call("frames_around", 150.0) == Vector2i(150, 150), "150 Ma is on a frame")
+	for age: int in script.get_script_constant_map()["FRAMES"]:
+		_check(script.call("coast_at", age) != null, "there is a coastline for %d Ma" % age)
+	GameState.start_new_life(null)
+	var view := (load(GLOBE_SCENE) as PackedScene).instantiate()
+	tree.root.add_child(view)
+	await tree.process_frame
+	for period: StringName in [&"jurassic", &"cretaceous", &"triassic", &"cretaceous"]:
+		view.call("show_period", period)
+		_check(view.call("is_drifting"), "the coasts drift to the %s" % period)
+		view.call("select", Vector2(0.0, 0.0))
+		_check(not view.call("can_start"), "no start while they move")
+		view.call("drift", 60.0)
+		_check(not view.call("is_drifting"), "and arrive")
+		var globe: RefCounted = view.get("globe")
+		_check(_can_start_somewhere(view, globe), "a life can start in the %s" % period)
+	view.free()
+	GameState.choose_start(Vector2(-90.0, 45.0), 80.0)
+	_check(GameState.period == &"cretaceous", "the chosen age sets the period")
+	var map := (load(MAP_SCENE) as PackedScene).instantiate()
+	tree.root.add_child(map)
+	await tree.process_frame
+	_check(map.get("world") != null, "a later period has a regional map")
+	map.free()
+	GameState.start_new_life(null)
+	_check(GameState.period == &"triassic", "a new life starts over in the Triassic")
+
+
+func _can_start_somewhere(view: Node, globe: RefCounted) -> bool:
+	for lat in range(-60, 61, 5):
+		for lon in range(-180, 180, 10):
+			var biome: Resource = globe.call("biome_at", Vector2(lon, lat))
+			if biome != null and biome.get("playable"):
+				view.call("select", Vector2(lon, lat))
+				return view.call("can_start")
+	return false
+
+
+func _test_wind_forward(tree: SceneTree) -> void:
+	GameState.start_new_life(null)
+	GameState.choose_start(Vector2(-48.0, 8.0), 220.0)
+	GameState.wind_forward(20.0)
+	_check(220.0 - GameState.world_age < 0.001, "an offspring's few years hardly count")
+	_check(GameState.period == &"triassic", "and stay in the same period")
+	# The same leap twice as long takes the globe twice as long to play.
+	var short := await _seconds_of_drift(tree, 10_000_000.0)
+	var long := await _seconds_of_drift(tree, 20_000_000.0)
+	_check(absf(long / short - 2.0) < 0.1, "drift time follows the time elapsed")
+	_check(GameState.period == &"jurassic", "30 million years lead into the Jurassic")
+	_check(absf(GameState.world_age - 190.0) < 0.01, "at the age that was counted")
+	_check(await _seconds_of_drift(tree, 0.0) == 0.0, "time already seen is not played again")
+	GameState.wind_forward(900_000_000.0)
+	_check(GameState.world_age == 66.0, "time stops at the asteroid")
+	_check(GameState.period == &"cretaceous", "in the Cretaceous")
+	GameState.start_new_life(null)
+
+
+func _seconds_of_drift(tree: SceneTree, years: float) -> float:
+	GameState.wind_forward(years)
+	var view := (load(GLOBE_SCENE) as PackedScene).instantiate()
+	view.set_process(false)
+	tree.root.add_child(view)
+	view.set_process(false)
+	await tree.process_frame
+	var seconds := 0.0
+	while view.call("is_drifting") and seconds < 60.0:
+		view.call("drift", 0.01)
+		seconds += 0.01
+	_check(view.get("shown_age") == GameState.world_age, "the globe arrives at today")
+	view.free()
+	return seconds
+
+
+func _test_flooded_home(tree: SceneTree) -> void:
+	var script: GDScript = load(GLOBE_SCRIPT)
+	var before: RefCounted = script.new(load(GLOBE_CONFIG), 42)
+	var after: RefCounted = script.new(load("res://data/world/globes/cretaceous.tres"), 42, 80.0)
+	var lost := 0
+	for lat in range(-60, 61, 20):
+		for lon in range(-180, 180, 20):
+			var home := Vector2(lon, lat)
+			if not before.call("is_land", home):
+				continue
+			GameState.start_new_life(null)
+			GameState.choose_start(home, 220.0)
+			GameState.cleared_encounters.append(1)
+			GameState.wind_forward(140_000_000.0)
+			var now := GameState.start_point
+			_check(after.call("is_land", now), "the bloodline lives on land")
+			_check(GameState.cleared_encounters.is_empty(), "in country not yet explored")
+			if after.call("is_land", home):
+				_check(now == home and GameState.flooded_home == Vector2.INF, "a dry home stays")
+				continue
+			lost += 1
+			_check(GameState.flooded_home == home, "a flooded home is remembered")
+			# Nothing closer is land, give or take one step of the search.
+			var moved: float = script.call("kilometres", home, now)
+			for other_lat in range(lat - 10, lat + 11, 2):
+				for other_lon in range(lon - 10, lon + 11, 2):
+					var other := Vector2(wrapf(other_lon, -180.0, 180.0), other_lat)
+					var closer: bool = script.call("kilometres", home, other) < moved - 60.0
+					if closer and after.call("is_land", other):
+						_check(false, "%s has a nearer coast than %s" % [home, now])
+	_check(lost > 0, "some homes are lost to the sea")
+	var view := (load(GLOBE_SCENE) as PackedScene).instantiate()
+	GameState.start_new_life(null)
+	GameState.choose_start(Vector2(-48.0, 8.0), 220.0)
+	GameState.flooded_home = Vector2(-50.0, 8.0)
+	tree.root.add_child(view)
+	await tree.process_frame
+	_check((view.get("_info") as Label).text.contains("old home"), "the player is told")
+	_check(GameState.flooded_home == Vector2.INF, "once")
+	view.free()
 	GameState.start_new_life(null)
