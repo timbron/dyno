@@ -59,14 +59,6 @@ static func pick(from: Vector3, ray: Vector3, radius: float) -> Vector2:
 	return place_of(from + ray * (along - sqrt(inside)))
 
 
-## "9° N, 48° W"
-static func describe(place: Vector2) -> String:
-	return "%d° %s, %d° %s" % [
-		roundi(absf(place.y)), "N" if place.y >= 0.0 else "S",
-		roundi(absf(place.x)), "E" if place.x >= 0.0 else "W",
-	]
-
-
 func is_land(place: Vector2) -> bool:
 	return _sample(place).r > 0.5
 

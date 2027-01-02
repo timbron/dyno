@@ -127,8 +127,7 @@ func select(place: Vector2) -> void:
 		return
 	selected = place
 	var biome := globe.biome_at(place)
-	var where := "Open sea" if biome == null else biome.display_name
-	_info.text = "%s  ·  %s" % [where, GlobeMap.describe(place)]
+	_info.text = "Open sea" if biome == null else biome.display_name
 	_marker.visible = true
 	_marker.position = GlobeMap.direction(place) * (RADIUS + 0.12)
 	if _choosing:
@@ -289,11 +288,10 @@ func _show_period_details() -> void:
 func _tell_of_flood() -> void:
 	if GameState.flooded_home == Vector2.INF:
 		return
-	var home := GameState.start_point
-	var moved := GlobeMap.kilometres(GameState.flooded_home, home)
+	var moved := GlobeMap.kilometres(GameState.flooded_home, GameState.start_point)
 	_info.text = (
-		"The sea has covered your old home. Your bloodline moved %d km to the nearest coast, %s."
-		% [maxi(roundi(moved / 10.0) * 10, 10), GlobeMap.describe(home)]
+		"The sea has covered your old home. Your bloodline moved %d km to the nearest coast."
+		% maxi(roundi(moved / 10.0) * 10, 10)
 	)
 	GameState.flooded_home = Vector2.INF
 
