@@ -15,11 +15,16 @@ void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(world + sway(world, root, COLOR, TIME), 1.0)).xyz;
+	v_height = world.y - root.y;
 	v_ao = COLOR.a;
 	v_tint = plant_tint(root, COLOR);
 }
 
 void fragment() {
+	// Shadows stay, so the ground does not flicker when a tree fades.
+	if (!IN_SHADOW_PASS && faded_out(FRAGCOORD.xy)) {
+		discard;
+	}
 	vec4 tex = texture(albedo_texture, UV);
 	vec2 texel = UV * vec2(textureSize(albedo_texture, 0));
 	float mip = max(0.0, 0.5 * log2(max(dot(dFdx(texel), dFdx(texel)), dot(dFdy(texel), dFdy(texel)))));

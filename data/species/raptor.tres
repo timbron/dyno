@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="SpeciesData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="SpeciesData" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://src/dino/species_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/coelophysis_astra/coelophysis.tscn" id="2"]
 
 [resource]
 script = ExtResource("1")
@@ -16,5 +17,7 @@ sprint_multiplier = 1.7
 bite_damage = 12.0
 bite_cooldown = 0.9
 body_scale = 0.8
+model = ExtResource("2")
+model_scale = 1.6
 lifespan_days = 90
 meat = 1.2

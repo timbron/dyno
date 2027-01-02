@@ -41,9 +41,10 @@ must survive the change.
 
 | Class | File | Notes |
 | --- | --- | --- |
-| `SpeciesData` (Resource) | `src/dino/species_data.gd` | One `.tres` per species in `data/species/`. `playable`, `temperament`, `flee_health_fraction`, `bite_cooldown`, `meat`; `load_all()`, `load_playable()` |
+| `SpeciesData` (Resource) | `src/dino/species_data.gd` | One `.tres` per species in `data/species/`. `playable`, `temperament`, `flee_health_fraction`, `bite_cooldown`, `meat`, `model`, `model_scale`; `load_all()`, `load_playable()` |
 | `Genome` (Resource) | `src/dino/genome.gd` | Heritable mutation ids, `inherit()` |
 | `Dino` (CharacterBody3D) | `src/dino/dino.gd` | Body only: `move_intent`, `wants_sprint`, `commands`, `faction`, `take_damage(amount, attacker)`, `bite(target)`, `can_reach(target)`, `bite_ready()`, `is_dead()`, `health_fraction()`, `body_radius()`, `set_tint(color)`, `stage_for()`; local signals `damaged(amount, attacker)`, `died`, `bit(target, damage, zone)`; group `Dino.GROUP` |
+| `DinoModel` (Node3D) | `src/dino/dino_model.gd` | Child of `Visual`, made by `Dino` when the species has a `model`. Plays its clips from velocity, bites, wounds and death: `current_clip()`, `set_tint(color)`, pure `gait()` |
 | `TacticalCommand` | `src/tactical/tactical_command.gd` | `move_to()` and `attack()` work; `USE_ABILITY`, `WAIT` are stubs |
 | `CombatMath` | `src/tactical/combat_math.gd` | Pure bite maths: `hit_zone()`, `bite_damage()`, `bite_reach()`, `in_reach()`, `in_bite_arc()` |
 | `WildBrain` (Node) | `src/ai/wild_brain.gd` | Child of a wild `Dino`. States `IDLE`, `FLEE`, `ATTACK`; pure `decide()` |
@@ -53,6 +54,9 @@ must survive the change.
 | `OrderPathPreview` (MeshInstance3D) | `src/tactical/order_path_preview.gd` | Ground ribbon and markers for the selected dino's queue; runs while paused |
 | `EncounterData` (Resource) | `src/tactical/encounter_data.gd` | One `.tres` per encounter in `data/encounters/`, named after its `id`. `arena_radius`, `groups`; `load_by_id()`, `load_all()`, `body_count()` |
 | `EncounterGroup` (Resource) | `src/tactical/encounter_group.gd` | Sub-resource of an encounter: `species`, `count` (0 = pack size), `distance`, `bearing_degrees`, `spread`; `body_count()`, `centre()`, `positions()` |
+| `ArenaFlora` (Resource) | `src/tactical/arena_flora.gd` | Plants of a tactical arena. One `.tres` per period in `data/arenas/`, named after its `id`. `plants`; `load_by_id()` |
+| `PlantGroup` (Resource) | `src/tactical/plant_group.gd` | Sub-resource of a flora: `scene`, clump, spacing and scale ranges, `clearing`, fade sizes; `layout(rng, half, clearings)` |
+| `TreeFader` (Node) | `src/tactical/tree_fader.gd` | Dissolves trees that hide a living dino: `add_tree(root, group)`, `tree_count()`, `fade_of(root)`, pure `hides()`; runs while paused |
 | `EncounterResult` | `src/tactical/encounter_result.gd` | `outcome` (`ONGOING`, `WON`, `FLED`, `DIED`), `survivors`, `wounds`, `lost`, `kills`, `escaped`, `meat`; pure `decide()` |
 | `EncounterDirector` (Node) | `src/tactical/encounter_director.gd` | Referee: `squad`, `wild`, `leader`, `arena_radius`, `finish(outcome)`, `is_finished()`, `outside_arena()`; signal `finished(result)` |
 | `Formation` | `src/tactical/formation.gd` | Pure wedge maths: `slot_offset()`, `slot_position()`, `spacing_for()` |
@@ -107,6 +111,17 @@ a wipe (to the main menu). A won encounter joins `cleared_encounters`; a fled on
 the map and is held in `fled_encounter_index` so it cannot trigger again until the party
 has walked clear of its marker.
 
+## Arena plants
+
+The tactical scene plants the `ArenaFlora` in `data/arenas/` from a fixed seed, so an arena is the
+same every time. It always uses `triassic` until the map hands over a period (S-08). Conifer trunks
+block movement and the camera arm; shrubs and horsetails are walk-through.
+
+`TreeFader` checks the line from the camera to every living dino on screen within
+`reveal_distance`. It sets the shader instance parameter `fade` on trees in the way; both plant
+shaders dissolve by it, leaving a low stump and the shadow. A new tree needs that parameter and the fade sizes in
+its `PlantGroup`.
+
 ## Orders
 
 Every click order goes through `SquadController.order_move()` / `order_attack()` /
@@ -143,7 +158,7 @@ directly. Dinos never treat each other as moving platforms (`platform_floor_laye
 
 ## Pause model
 
-`TimeController` sets `get_tree().paused`. Camera, HUD and SquadController process always, so
+`TimeController` sets `get_tree().paused`. Camera, HUD, TreeFader and SquadController process always, so
 the player can look around and issue orders. Dinos, AI, physics-driven gameplay and the clock
 stop. The strategic map does not use tactical pause: time there passes only while travelling.
 
@@ -154,7 +169,7 @@ stop. The strategic map does not use tactical pause: time there passes only whil
 | `src/core/`, `project.godot`, `docs/ARCHITECTURE.md` | orchestrator |
 | `src/strategic/`, `scenes/strategic/`, `data/world/` | 01 strategic |
 | `src/dino/`, `scenes/dino/`, `data/species/` | 02 dino core |
-| `src/tactical/`, `src/camera/`, `scenes/tactical/`, `data/encounters/` | 03 tactical |
+| `src/tactical/`, `src/camera/`, `scenes/tactical/`, `data/encounters/`, `data/arenas/` | 03 tactical |
 | `src/ai/`, `data/ai/` | 04 AI |
 | `src/progression/`, `data/abilities/`, `data/mutations/` | 05 progression |
 | `src/ui/`, `scenes/ui/` | 06 UI |
@@ -166,7 +181,8 @@ stop. The strategic map does not use tactical pause: time there passes only whil
 - Strategic regions, encounter markers and which encounter each marker starts are
   hard-coded constants in the map (to be moved to data, S-05).
 - Ground is the y = 0 plane; click orders intersect that plane, not terrain.
-- No save/load, audio or real art. Sides are told apart by a body tint only.
+- No save/load or audio. Plants are real art, the ground is greybox, and every
+  species uses the Coelophysis model as a stand-in until it has its own. Sides are told apart by a ground ring (bone: squad, amber: prey, clay: hunter).
 - `EncounterResult` is recorded but nothing reads it yet: dead pack members and wounds
   are back at the next encounter (S-02), meat is not eaten (S-01), a wipe only returns
   to the main menu.
