@@ -84,8 +84,8 @@ size = 60
 [resource]
 script = ExtResource("1")
 id = &"jurassic"
-title = "Jurassic  ·  150 million years ago"
 age = 150
+ends_at = 145.0
 period_name = "Jurassic"
 credit = "Coastlines: Kocsis and Scotese 2021, PALEOMAP, CC BY 4.0"
 biomes = Array[ExtResource("2")]([SubResource("polar"), SubResource("south"), SubResource("tropic"), SubResource("shore"), SubResource("fern")])

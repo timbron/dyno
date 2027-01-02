@@ -14,9 +14,10 @@ const FRAMES: Array[int] = [
 ]
 
 @export var id: StringName = &"unknown"
-@export var title: String = ""
-## Age in million years; one of FRAMES.
+## Age in million years at which a life started in this period begins; one of FRAMES.
 @export var age: int = 220
+## The next period begins at this age.
+@export var ends_at: float = 201.0
 @export var period_name: String = ""
 @export var credit: String = ""
 ## How far the belt borders wander, in degrees of latitude; new each run.
@@ -43,6 +44,14 @@ static func frames_around(million_years: float) -> Vector2i:
 			return Vector2i(frame if frame == million_years else older, frame)
 		older = frame
 	return Vector2i(older, older)
+
+
+## The period an age falls in; the last one has no end.
+static func period_at(million_years: float) -> StringName:
+	for period in PERIODS:
+		if million_years > load_by_id(period).ends_at:
+			return period
+	return PERIODS.back()
 
 
 static func load_by_id(config_id: StringName) -> GlobeConfig:

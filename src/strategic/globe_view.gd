@@ -34,6 +34,7 @@ var _marker: MeshInstance3D
 var _labels: Array[Label3D] = []
 var _material: ShaderMaterial
 var _age_from: float
+var _goal_age: float
 var _tints: Dictionary = {}
 var _frames: Vector2i = Vector2i.ZERO
 var _title: Label
@@ -46,18 +47,25 @@ var _button: Button
 
 
 func _ready() -> void:
-	globe = GlobeMap.new(GlobeConfig.load_by_id(GameState.period), GameState.world_seed)
 	_choosing = GameState.start_point == Vector2.INF
+	var period := GameState.period
+	if _choosing:
+		shown_age = GlobeConfig.load_by_id(period).age
+	else:
+		# Opens on the world as the player last saw it; the time since then plays below.
+		shown_age = GameState.seen_age
+		period = GlobeConfig.period_at(shown_age)
+	globe = GlobeMap.new(GlobeConfig.load_by_id(period), GameState.world_seed, shown_age)
 	_focus = Vector2(globe.config.start_longitude, globe.config.start_latitude)
-	shown_age = globe.config.age
 	_age_from = shown_age
+	_goal_age = shown_age
 	_build_globe()
 	_build_marker()
 	_build_ui()
 	_show_period_details()
 	if not _choosing:
 		_focus = GameState.start_point
-		select(GameState.start_point)
+		_drift_to(GameState.period, GameState.world_age)
 	_place_camera()
 
 
@@ -65,9 +73,21 @@ func _ready() -> void:
 func show_period(period: StringName) -> void:
 	if period == globe.config.id or is_drifting():
 		return
+	var age := float(GlobeConfig.load_by_id(period).age)
+	if not _choosing and period == GameState.period:
+		age = GameState.world_age
+	_drift_to(period, age)
+
+
+## Plays the time between the age on screen and [param age]: the more time, the longer it takes
+## and the further the coasts move.
+func _drift_to(period: StringName, age: float) -> void:
+	if age == shown_age:
+		return
 	_set_tints(&"from")
 	_age_from = shown_age
-	globe = GlobeMap.new(GlobeConfig.load_by_id(period), GameState.world_seed)
+	_goal_age = age
+	globe = GlobeMap.new(GlobeConfig.load_by_id(period), GameState.world_seed, age)
 	_set_tints(&"to")
 	_material.set_shader_parameter(&"tint_blend", 0.0)
 	_marker.visible = false
@@ -86,17 +106,16 @@ func show_period(period: StringName) -> void:
 
 
 func is_drifting() -> bool:
-	return shown_age != float(globe.config.age)
+	return shown_age != _goal_age
 
 
 ## Moves the drift on by [param delta] seconds.
 func drift(delta: float) -> void:
 	if not is_drifting():
 		return
-	var goal := float(globe.config.age)
-	shown_age = move_toward(shown_age, goal, DRIFT_SPEED * delta)
+	shown_age = move_toward(shown_age, _goal_age, DRIFT_SPEED * delta)
 	_show_coast()
-	var done := inverse_lerp(_age_from, goal, shown_age)
+	var done := inverse_lerp(_age_from, _goal_age, shown_age)
 	_material.set_shader_parameter(&"tint_blend", smoothstep(0.0, 1.0, done))
 	_title.text = "%d million years ago" % roundi(shown_age)
 	if not is_drifting():
@@ -194,8 +213,7 @@ func _on_button() -> void:
 	if not _choosing:
 		SceneRouter.go_to(SceneRouter.STRATEGIC_MAP)
 	elif can_start():
-		GameState.period = globe.config.id
-		GameState.choose_start(selected)
+		GameState.choose_start(selected, shown_age)
 		SceneRouter.go_to(SceneRouter.STRATEGIC_MAP)
 
 
@@ -249,7 +267,9 @@ func _show_coast() -> void:
 func _show_period_details() -> void:
 	_set_tints(&"from")
 	_material.set_shader_parameter(&"tint_blend", 0.0)
-	_title.text = globe.config.title
+	_title.text = "%s  ·  %d million years ago" % [globe.config.period_name, roundi(shown_age)]
+	if not _choosing and shown_age == GameState.world_age:
+		GameState.seen_age = shown_age
 	_legend.visible = true
 	for choice: Button in _period_buttons.values():
 		choice.disabled = false
@@ -259,8 +279,23 @@ func _show_period_details() -> void:
 	_info.text = "Drag to turn  ·  Wheel to zoom  ·  Click a place to begin"
 	if not _choosing and globe.config.id == GameState.period:
 		select(GameState.start_point)
+		if shown_age == GameState.world_age:
+			_tell_of_flood()
 	elif not _choosing:
 		_info.text = "How the world looks in another period"
+
+
+## Once, after the sea has taken the old home.
+func _tell_of_flood() -> void:
+	if GameState.flooded_home == Vector2.INF:
+		return
+	var home := GameState.start_point
+	var moved := GlobeMap.kilometres(GameState.flooded_home, home)
+	_info.text = (
+		"The sea has covered your old home. Your bloodline moved %d km to the nearest coast, %s."
+		% [maxi(roundi(moved / 10.0) * 10, 10), GlobeMap.describe(home)]
+	)
+	GameState.flooded_home = Vector2.INF
 
 
 func _build_labels() -> void:

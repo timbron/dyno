@@ -98,8 +98,8 @@ size = 60
 [resource]
 script = ExtResource("1")
 id = &"cretaceous"
-title = "Cretaceous  ·  80 million years ago"
 age = 80
+ends_at = 66.0
 period_name = "Cretaceous"
 credit = "Coastlines: Kocsis and Scotese 2021, PALEOMAP, CC BY 4.0"
 biomes = Array[ExtResource("2")]([SubResource("polar"), SubResource("south"), SubResource("tropic"), SubResource("shore"), SubResource("plain")])

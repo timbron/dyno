@@ -1,18 +1,34 @@
 class_name GlobeMap
 extends RefCounted
-## The globe as pure data: where land is and which climate belt holds it. Places are
+## The globe at one age as pure data: where land is and which climate belt holds it. Places are
 ## Vector2(longitude, latitude) in degrees. The coastlines are fixed; the belt borders
 ## come from the seed.
 
-var config: GlobeConfig
-var mask: Image
+## How far inland shore belts reach, as in globe.gdshader.
+const SHORE: float = 0.2083
+const EARTH_RADIUS_KM: float = 6371.0
+## Degrees between two rings of the search for land, and places tried on each.
+const SEARCH_STEP: float = 0.5
+const SEARCH_BEARINGS: int = 180
 
+var config: GlobeConfig
+var age: float
+
+var _older: Image
+var _younger: Image
+var _blend: float = 0.0
 var _wander: FastNoiseLite
 
 
-func _init(globe_config: GlobeConfig, seed_value: int) -> void:
+## Without an age, the one at which lives in this period begin.
+func _init(globe_config: GlobeConfig, seed_value: int, million_years: float = 0.0) -> void:
 	config = globe_config
-	mask = GlobeConfig.coast_at(config.age)
+	age = million_years if million_years > 0.0 else float(config.age)
+	var frames := GlobeConfig.frames_around(age)
+	_older = GlobeConfig.coast_at(frames.x)
+	_younger = GlobeConfig.coast_at(frames.y)
+	if frames.x != frames.y:
+		_blend = inverse_lerp(frames.x, frames.y, age)
 	_wander = FastNoiseLite.new()
 	_wander.seed = hash([seed_value, &"globe"])
 	_wander.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -55,6 +71,27 @@ func is_land(place: Vector2) -> bool:
 	return _sample(place).r > 0.5
 
 
+## The place itself on land, otherwise the closest point of the nearest coast.
+func nearest_land(place: Vector2) -> Vector2:
+	if is_land(place):
+		return place
+	var middle := direction(place)
+	var side := middle.cross(Vector3.RIGHT if absf(middle.y) > 0.9 else Vector3.UP).normalized()
+	var away := SEARCH_STEP
+	while away <= 180.0:
+		var edge := middle.rotated(side, deg_to_rad(away))
+		for i in SEARCH_BEARINGS:
+			var found := place_of(edge.rotated(middle, TAU * i / SEARCH_BEARINGS))
+			if is_land(found):
+				return found
+		away += SEARCH_STEP
+	return place
+
+
+static func kilometres(from: Vector2, to: Vector2) -> float:
+	return direction(from).angle_to(direction(to)) * EARTH_RADIUS_KM
+
+
 ## The belt of a land place, or null at sea.
 func biome_at(place: Vector2) -> GlobeBiome:
 	return climate_at(place) if is_land(place) else null
@@ -62,7 +99,7 @@ func biome_at(place: Vector2) -> GlobeBiome:
 
 ## The belt a place would belong to if it were land.
 func climate_at(place: Vector2) -> GlobeBiome:
-	return belt_at(place, _sample(place).b > 0.5)
+	return belt_at(place, _sample(place).r < 0.5 + SHORE)
 
 
 ## The belt at a place, either as country near the sea or as inland country.
@@ -90,6 +127,7 @@ func tint_image(coastal: bool) -> Image:
 
 
 func _sample(place: Vector2) -> Color:
-	var x := posmod(int((place.x + 180.0) / 360.0 * mask.get_width()), mask.get_width())
-	var y := int((90.0 - place.y) / 180.0 * mask.get_height())
-	return mask.get_pixel(x, clampi(y, 0, mask.get_height() - 1))
+	var size := _older.get_size()
+	var x := posmod(int((place.x + 180.0) / 360.0 * size.x), size.x)
+	var y := clampi(int((90.0 - place.y) / 180.0 * size.y), 0, size.y - 1)
+	return _older.get_pixel(x, y).lerp(_younger.get_pixel(x, y), _blend)

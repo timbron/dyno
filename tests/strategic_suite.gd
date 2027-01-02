@@ -4,6 +4,8 @@ extends RefCounted
 
 const MAP_SCENE: String = "res://scenes/strategic/strategic_map.tscn"
 const GLOBE_SCENE: String = "res://scenes/strategic/globe.tscn"
+const GLOBE_SCRIPT: String = "res://src/strategic/globe_map.gd"
+const GLOBE_CONFIG: String = "res://data/world/globes/triassic.tres"
 const TACTICAL_SCENE: String = "res://scenes/tactical/tactical.tscn"
 const WORLD_SCRIPT: String = "res://src/strategic/world_map.gd"
 const CONFIG_PATH: String = "res://data/world/triassic.tres"
@@ -23,6 +25,8 @@ func run(tree: SceneTree, suite: RefCounted) -> void:
 	_test_globe()
 	await _test_choosing_a_start(tree)
 	await _test_periods(tree)
+	await _test_wind_forward(tree)
+	await _test_flooded_home(tree)
 
 
 func _check(condition: bool, description: String) -> void:
@@ -127,8 +131,8 @@ func _test_arena_matches(tree: SceneTree) -> void:
 
 
 func _test_globe() -> void:
-	var script: GDScript = load("res://src/strategic/globe_map.gd")
-	var config: Resource = load("res://data/world/globes/triassic.tres")
+	var script: GDScript = load(GLOBE_SCRIPT)
+	var config: Resource = load(GLOBE_CONFIG)
 	var globe: RefCounted = script.new(config, 42)
 	var arizona := Vector2(-48.0, 8.0)
 	_check(globe.call("is_land", arizona), "Pangaea covers the dry river country")
@@ -169,9 +173,9 @@ func _test_choosing_a_start(tree: SceneTree) -> void:
 	view.call("select", Vector2(-48.0, 8.0))
 	_check(view.call("can_start"), "dry river country can be chosen")
 	view.free()
-	GameState.choose_start(Vector2(-48.0, 8.0))
+	GameState.choose_start(Vector2(-48.0, 8.0), 220.0)
 	var first := GameState.region_seed()
-	GameState.choose_start(Vector2(-20.0, 2.0))
+	GameState.choose_start(Vector2(-20.0, 2.0), 220.0)
 	_check(GameState.region_seed() != first, "another region is other country")
 	GameState.start_new_life(null)
 	_check(GameState.start_point == Vector2.INF, "a new life chooses again")
@@ -197,8 +201,8 @@ func _test_periods(tree: SceneTree) -> void:
 		var globe: RefCounted = view.get("globe")
 		_check(_can_start_somewhere(view, globe), "a life can start in the %s" % period)
 	view.free()
-	GameState.period = &"cretaceous"
-	GameState.choose_start(Vector2(-90.0, 45.0))
+	GameState.choose_start(Vector2(-90.0, 45.0), 80.0)
+	_check(GameState.period == &"cretaceous", "the chosen age sets the period")
 	var map := (load(MAP_SCENE) as PackedScene).instantiate()
 	tree.root.add_child(map)
 	await tree.process_frame
@@ -216,3 +220,81 @@ func _can_start_somewhere(view: Node, globe: RefCounted) -> bool:
 				view.call("select", Vector2(lon, lat))
 				return view.call("can_start")
 	return false
+
+
+func _test_wind_forward(tree: SceneTree) -> void:
+	GameState.start_new_life(null)
+	GameState.choose_start(Vector2(-48.0, 8.0), 220.0)
+	GameState.wind_forward(20.0)
+	_check(220.0 - GameState.world_age < 0.001, "an offspring's few years hardly count")
+	_check(GameState.period == &"triassic", "and stay in the same period")
+	# The same leap twice as long takes the globe twice as long to play.
+	var short := await _seconds_of_drift(tree, 10_000_000.0)
+	var long := await _seconds_of_drift(tree, 20_000_000.0)
+	_check(absf(long / short - 2.0) < 0.1, "drift time follows the time elapsed")
+	_check(GameState.period == &"jurassic", "30 million years lead into the Jurassic")
+	_check(absf(GameState.world_age - 190.0) < 0.01, "at the age that was counted")
+	_check(await _seconds_of_drift(tree, 0.0) == 0.0, "time already seen is not played again")
+	GameState.wind_forward(900_000_000.0)
+	_check(GameState.world_age == 66.0, "time stops at the asteroid")
+	_check(GameState.period == &"cretaceous", "in the Cretaceous")
+	GameState.start_new_life(null)
+
+
+func _seconds_of_drift(tree: SceneTree, years: float) -> float:
+	GameState.wind_forward(years)
+	var view := (load(GLOBE_SCENE) as PackedScene).instantiate()
+	view.set_process(false)
+	tree.root.add_child(view)
+	view.set_process(false)
+	await tree.process_frame
+	var seconds := 0.0
+	while view.call("is_drifting") and seconds < 60.0:
+		view.call("drift", 0.01)
+		seconds += 0.01
+	_check(view.get("shown_age") == GameState.world_age, "the globe arrives at today")
+	view.free()
+	return seconds
+
+
+func _test_flooded_home(tree: SceneTree) -> void:
+	var script: GDScript = load(GLOBE_SCRIPT)
+	var before: RefCounted = script.new(load(GLOBE_CONFIG), 42)
+	var after: RefCounted = script.new(load("res://data/world/globes/cretaceous.tres"), 42, 80.0)
+	var lost := 0
+	for lat in range(-60, 61, 20):
+		for lon in range(-180, 180, 20):
+			var home := Vector2(lon, lat)
+			if not before.call("is_land", home):
+				continue
+			GameState.start_new_life(null)
+			GameState.choose_start(home, 220.0)
+			GameState.cleared_encounters.append(1)
+			GameState.wind_forward(140_000_000.0)
+			var now := GameState.start_point
+			_check(after.call("is_land", now), "the bloodline lives on land")
+			_check(GameState.cleared_encounters.is_empty(), "in country not yet explored")
+			if after.call("is_land", home):
+				_check(now == home and GameState.flooded_home == Vector2.INF, "a dry home stays")
+				continue
+			lost += 1
+			_check(GameState.flooded_home == home, "a flooded home is remembered")
+			# Nothing closer is land, give or take one step of the search.
+			var moved: float = script.call("kilometres", home, now)
+			for other_lat in range(lat - 10, lat + 11, 2):
+				for other_lon in range(lon - 10, lon + 11, 2):
+					var other := Vector2(wrapf(other_lon, -180.0, 180.0), other_lat)
+					var closer: bool = script.call("kilometres", home, other) < moved - 60.0
+					if closer and after.call("is_land", other):
+						_check(false, "%s has a nearer coast than %s" % [home, now])
+	_check(lost > 0, "some homes are lost to the sea")
+	var view := (load(GLOBE_SCENE) as PackedScene).instantiate()
+	GameState.start_new_life(null)
+	GameState.choose_start(Vector2(-48.0, 8.0), 220.0)
+	GameState.flooded_home = Vector2(-50.0, 8.0)
+	tree.root.add_child(view)
+	await tree.process_frame
+	_check((view.get("_info") as Label).text.contains("old home"), "the player is told")
+	_check(GameState.flooded_home == Vector2.INF, "once")
+	view.free()
+	GameState.start_new_life(null)
