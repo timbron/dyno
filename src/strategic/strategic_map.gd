@@ -11,6 +11,8 @@ var world: WorldMap
 
 var _destination: Vector2
 var _status: Label
+## True once the camera is fully zoomed out, so the next notch leaves for the globe.
+var _zoomed_out: bool = false
 var _party: MapToken
 var _dots: MultiMesh
 
@@ -19,7 +21,7 @@ var _dots: MultiMesh
 
 
 func _ready() -> void:
-	world = WorldMap.new(WorldConfig.load_by_id(GameState.period), GameState.world_seed)
+	world = WorldMap.new(WorldConfig.load_by_id(GameState.period), GameState.region_seed())
 	_view.build(world)
 	_destination = GameState.map_position
 	_place_tokens()
@@ -38,6 +40,11 @@ func travel_to(at: Vector2) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
+	var wheel_out := click != null and click.pressed
+	wheel_out = wheel_out and click.button_index == MOUSE_BUTTON_WHEEL_DOWN
+	if event.is_action_pressed(&"globe_view") or (wheel_out and _zoomed_out):
+		SceneRouter.go_to(SceneRouter.GLOBE)
+		return
 	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
 		return
 	var from := _camera.project_ray_origin(click.position)
@@ -57,7 +64,8 @@ func _process(delta: float) -> void:
 		_check_encounters()
 	_party.travel(world.on_ground(here), moving)
 	_camera.follow(_party.position)
-	_status.text = "%s  ·  Day %d  ·  %02d:00  ·  %s  ·  Click to travel  ·  Wheel to zoom" % [
+	_zoomed_out = _camera.zoom_distance() >= _camera.furthest - 0.01
+	_status.text = "%s  ·  Day %d  ·  %02d:00  ·  %s  ·  Click to travel  ·  G for globe" % [
 		_species().display_name, GameState.day, int(GameState.hour),
 		world.biome_at(here).display_name,
 	]

@@ -19,6 +19,8 @@ func run(tree: SceneTree, suite: RefCounted) -> void:
 	_test_data()
 	await _test_travel_and_encounter(tree)
 	await _test_arena_matches(tree)
+	_test_globe()
+	await _test_choosing_a_start(tree)
 
 
 func _check(condition: bool, description: String) -> void:
@@ -120,3 +122,54 @@ func _test_arena_matches(tree: SceneTree) -> void:
 		_check(wet == (arena == &"triassic_riverbank"), "only the riverbank has a river")
 		scene.free()
 	GameState.start_new_life(null)
+
+
+func _test_globe() -> void:
+	var script: GDScript = load("res://src/strategic/globe_map.gd")
+	var config: Resource = load("res://data/world/globes/triassic.tres")
+	var globe: RefCounted = script.new(config, 42)
+	var arizona := Vector2(-48.0, 8.0)
+	_check(globe.call("is_land", arizona), "Pangaea covers the dry river country")
+	_check(not globe.call("is_land", Vector2(-160.0, 0.0)), "Panthalassa is sea")
+	_check(not globe.call("is_land", Vector2(60.0, 0.0)), "the Tethys is sea")
+	_check(globe.call("biome_at", Vector2(-160.0, 0.0)) == null, "the sea has no belt")
+	var dry: Resource = globe.call("biome_at", arizona)
+	_check(dry.get("id") == &"triassic_river" and dry.get("playable"), "a life can start there")
+	_check(
+		(globe.call("climate_at", Vector2(0.0, 80.0)) as Resource).get("id") == &"triassic_arctic",
+		"the far north is arctic forest"
+	)
+	_check(
+		(globe.call("climate_at", Vector2(0.0, -80.0)) as Resource).get("id") == &"triassic_polar",
+		"the far south is polar forest"
+	)
+	for place: Vector2 in [Vector2.ZERO, Vector2(-120.0, 45.0), Vector2(150.0, -60.0)]:
+		var back: Vector2 = script.call("place_of", script.call("direction", place))
+		_check(back.distance_to(place) < 0.01, "a place survives the trip to the sphere")
+	var from: Vector3 = (script.call("direction", arizona) as Vector3) * 30.0
+	var hit: Vector2 = script.call("pick", from, -from.normalized(), 10.0)
+	_check(hit.distance_to(arizona) < 0.01, "a click lands on the place under it")
+	var miss: Vector2 = script.call("pick", from, from.normalized(), 10.0)
+	_check(miss == Vector2.INF, "a click on the sky picks nothing")
+
+
+func _test_choosing_a_start(tree: SceneTree) -> void:
+	GameState.start_new_life(null)
+	GameState.world_seed = 42
+	_check(GameState.region_seed() == 42, "no start chosen yet")
+	var view := (load("res://scenes/strategic/globe.tscn") as PackedScene).instantiate()
+	tree.root.add_child(view)
+	await tree.process_frame
+	view.call("select", Vector2(-160.0, 0.0))
+	_check(not view.call("can_start"), "nobody starts at sea")
+	view.call("select", Vector2(0.0, 80.0))
+	_check(not view.call("can_start"), "nor where there is no regional map")
+	view.call("select", Vector2(-48.0, 8.0))
+	_check(view.call("can_start"), "dry river country can be chosen")
+	view.free()
+	GameState.choose_start(Vector2(-48.0, 8.0))
+	var first := GameState.region_seed()
+	GameState.choose_start(Vector2(-20.0, 2.0))
+	_check(GameState.region_seed() != first, "another region is other country")
+	GameState.start_new_life(null)
+	_check(GameState.start_point == Vector2.INF, "a new life chooses again")

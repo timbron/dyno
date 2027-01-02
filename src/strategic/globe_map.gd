@@ -1,0 +1,90 @@
+class_name GlobeMap
+extends RefCounted
+## The globe as pure data: where land is and which climate belt holds it. Places are
+## Vector2(longitude, latitude) in degrees. The coastlines are fixed; the belt borders
+## come from the seed.
+
+var config: GlobeConfig
+var mask: Image
+
+var _wander: FastNoiseLite
+
+
+func _init(globe_config: GlobeConfig, seed_value: int) -> void:
+	config = globe_config
+	mask = load(config.mask_path) as Image
+	_wander = FastNoiseLite.new()
+	_wander.seed = hash([seed_value, &"globe"])
+	_wander.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_wander.frequency = 2.2
+	_wander.fractal_octaves = 3
+
+
+## Unit vector from the middle of the globe to a place; longitude 0 faces +Z.
+static func direction(place: Vector2) -> Vector3:
+	var lon := deg_to_rad(place.x)
+	var lat := deg_to_rad(place.y)
+	return Vector3(cos(lat) * sin(lon), sin(lat), cos(lat) * cos(lon))
+
+
+static func place_of(point: Vector3) -> Vector2:
+	var unit := point.normalized()
+	return Vector2(
+		rad_to_deg(atan2(unit.x, unit.z)), rad_to_deg(asin(clampf(unit.y, -1.0, 1.0)))
+	)
+
+
+## Where a ray meets a sphere of [param radius] at the origin, or Vector2.INF when it misses.
+static func pick(from: Vector3, ray: Vector3, radius: float) -> Vector2:
+	var along := -from.dot(ray)
+	var inside := radius * radius - (from + ray * along).length_squared()
+	if inside < 0.0 or along < 0.0:
+		return Vector2.INF
+	return place_of(from + ray * (along - sqrt(inside)))
+
+
+## "9° N, 48° W"
+static func describe(place: Vector2) -> String:
+	return "%d° %s, %d° %s" % [
+		roundi(absf(place.y)), "N" if place.y >= 0.0 else "S",
+		roundi(absf(place.x)), "E" if place.x >= 0.0 else "W",
+	]
+
+
+func is_land(place: Vector2) -> bool:
+	return _sample(place).r > 0.5
+
+
+## The belt of a land place, or null at sea.
+func biome_at(place: Vector2) -> GlobeBiome:
+	return climate_at(place) if is_land(place) else null
+
+
+## The belt a place would belong to if it were land.
+func climate_at(place: Vector2) -> GlobeBiome:
+	var at := direction(place)
+	var lat := place.y + _wander.get_noise_3d(at.x, at.y, at.z) * config.border_wander
+	var coastal := _sample(place).b > 0.5
+	for biome in config.biomes:
+		if lat < biome.south or lat > biome.north or place.x < biome.east_of:
+			continue
+		if biome.coastal and not coastal:
+			continue
+		return biome
+	return config.biomes.back()
+
+
+## Belt colours for the whole globe, one pixel per degree. Alpha marks playable country.
+func tint_image() -> Image:
+	var image := Image.create(360, 180, false, Image.FORMAT_RGBA8)
+	for row in 180:
+		for column in 360:
+			var biome := climate_at(Vector2(column - 179.5, 89.5 - row))
+			image.set_pixel(column, row, Color(biome.color, 1.0 if biome.playable else 0.0))
+	return image
+
+
+func _sample(place: Vector2) -> Color:
+	var x := posmod(int((place.x + 180.0) / 360.0 * mask.get_width()), mask.get_width())
+	var y := int((90.0 - place.y) / 180.0 * mask.get_height())
+	return mask.get_pixel(x, clampi(y, 0, mask.get_height() - 1))

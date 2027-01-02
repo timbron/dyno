@@ -1,0 +1,101 @@
+[gd_resource type="Resource" script_class="GlobeConfig" load_steps=15 format=3]
+
+[ext_resource type="Script" path="res://src/strategic/globe_config.gd" id="1"]
+[ext_resource type="Script" path="res://src/strategic/globe_biome.gd" id="2"]
+[ext_resource type="Script" path="res://src/strategic/globe_label.gd" id="3"]
+
+[sub_resource type="Resource" id="arctic"]
+script = ExtResource("2")
+id = &"triassic_arctic"
+display_name = "Arctic forest"
+color = Color(0.47, 0.58, 0.54, 1)
+south = 55.0
+north = 90.0
+
+[sub_resource type="Resource" id="polar"]
+script = ExtResource("2")
+id = &"triassic_polar"
+display_name = "Southern polar forest"
+color = Color(0.3, 0.46, 0.36, 1)
+south = -90.0
+north = -55.0
+
+[sub_resource type="Resource" id="swamp"]
+script = ExtResource("2")
+id = &"triassic_swamp"
+display_name = "Swamp jungle"
+color = Color(0.16, 0.36, 0.2, 1)
+south = -22.0
+north = 25.0
+coastal = true
+east_of = 20.0
+
+[sub_resource type="Resource" id="mudflat"]
+script = ExtResource("2")
+id = &"triassic_mudflat"
+display_name = "Lake and mudflat"
+color = Color(0.66, 0.44, 0.34, 1)
+south = 32.0
+north = 90.0
+
+[sub_resource type="Resource" id="desert"]
+script = ExtResource("2")
+id = &"triassic_desert"
+display_name = "Desert and salt flat"
+color = Color(0.86, 0.72, 0.46, 1)
+south = 15.0
+north = 32.0
+
+[sub_resource type="Resource" id="river"]
+script = ExtResource("2")
+id = &"triassic_river"
+display_name = "Dry river country"
+color = Color(0.68, 0.42, 0.22, 1)
+playable = true
+south = -14.0
+north = 15.0
+
+[sub_resource type="Resource" id="woodland"]
+script = ExtResource("2")
+id = &"triassic_woodland"
+display_name = "Seasonal woodland"
+color = Color(0.5, 0.54, 0.25, 1)
+south = -90.0
+north = 90.0
+
+[sub_resource type="Resource" id="label0"]
+script = ExtResource("3")
+text = "PANGAEA"
+latitude = 22.0
+longitude = -18.0
+size = 72
+
+[sub_resource type="Resource" id="label1"]
+script = ExtResource("3")
+text = "Tethys Ocean"
+latitude = 6.0
+longitude = 62.0
+size = 48
+
+[sub_resource type="Resource" id="label2"]
+script = ExtResource("3")
+text = "Panthalassa"
+latitude = -10.0
+longitude = -140.0
+size = 60
+
+[sub_resource type="Resource" id="label3"]
+script = ExtResource("3")
+text = "Panthalassa"
+latitude = 18.0
+longitude = 150.0
+size = 48
+
+[resource]
+script = ExtResource("1")
+id = &"triassic"
+title = "Triassic  ·  220 million years ago"
+mask_path = "res://assets/world/triassic_mask.png"
+credit = "Coastlines: Kocsis and Scotese 2021, PALEOMAP, CC BY 4.0"
+biomes = Array[ExtResource("2")]([SubResource("arctic"), SubResource("polar"), SubResource("swamp"), SubResource("mudflat"), SubResource("desert"), SubResource("river"), SubResource("woodland")])
+labels = Array[ExtResource("3")]([SubResource("label0"), SubResource("label1"), SubResource("label2"), SubResource("label3")])

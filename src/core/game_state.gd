@@ -14,6 +14,8 @@ var period: StringName = &"triassic"
 var world_seed: int = 1977
 ## Place on the strategic map in map units; a life begins at the centre.
 var map_position: Vector2 = Vector2.ZERO
+## Where on the globe this life began, as (longitude, latitude); Vector2.INF until chosen.
+var start_point: Vector2 = Vector2.INF
 var cleared_encounters: Array[int] = []
 ## Hand-off from the map to the tactical scene: which map marker was walked into and
 ## which data/encounters/<id>.tres to set up. Index -1 means none.
@@ -33,6 +35,7 @@ func start_new_life(chosen: SpeciesData) -> void:
 	hour = 6.0
 	world_seed = randi()
 	map_position = Vector2.ZERO
+	start_point = Vector2.INF
 	cleared_encounters.clear()
 	pending_encounter_index = -1
 	pending_encounter_id = &""
@@ -40,6 +43,19 @@ func start_new_life(chosen: SpeciesData) -> void:
 	fled_encounter_index = -1
 	last_encounter = null
 	EventBus.life_started.emit()
+
+
+## The globe calls this when the player picks where the life begins.
+func choose_start(place: Vector2) -> void:
+	start_point = place
+	map_position = Vector2.ZERO
+
+
+## The seed of the regional map: each part of the globe grows its own country.
+func region_seed() -> int:
+	if start_point == Vector2.INF:
+		return world_seed
+	return hash([world_seed, floori(start_point.x / 6.0), floori(start_point.y / 6.0)])
 
 
 ## The map calls this as the party walks into a marker, before going to the tactical scene.

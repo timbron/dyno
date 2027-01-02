@@ -117,4 +117,4 @@ func _go_back() -> void:
 
 func _on_species_chosen(species: SpeciesData) -> void:
 	GameState.start_new_life(species)
-	SceneRouter.go_to(SceneRouter.STRATEGIC_MAP)
+	SceneRouter.go_to(SceneRouter.GLOBE)

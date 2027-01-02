@@ -17,6 +17,7 @@ const KEY_ACTIONS: Dictionary = {
 	&"ability_2": [KEY_2],
 	&"ability_3": [KEY_3],
 	&"ability_4": [KEY_4],
+	&"globe_view": [KEY_G],
 }
 
 
